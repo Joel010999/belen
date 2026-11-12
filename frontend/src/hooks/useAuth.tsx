@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import api from '../services/api';
 import { normalizeRole, type AppRole } from '../utils/authRole';
 
 interface User {
@@ -6,6 +7,7 @@ interface User {
   username: string;
   name: string;
   role: AppRole;
+  badgeColor?: string | null;
   token?: string;
   machine?: {
     id: number;
@@ -42,6 +44,35 @@ const getSavedUser = (): User | null => {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => getSavedUser());
   const [loading] = useState(false);
+
+  useEffect(() => {
+    if (!user?.token || user?.badgeColor) return;
+
+    let cancelled = false;
+    api.get('/auth/me')
+      .then((res) => {
+        if (cancelled || !res.data) return;
+        setUser((prev) => {
+          if (!prev) return prev;
+          const updated: User = {
+            ...prev,
+            name: res.data.name ?? prev.name,
+            role: normalizeRole(res.data.role ?? prev.role),
+            badgeColor: res.data.badgeColor ?? prev.badgeColor,
+            machine: res.data.machine ?? prev.machine,
+          };
+          localStorage.setItem('silcar_user', JSON.stringify(updated));
+          return updated;
+        });
+      })
+      .catch(() => {
+        // Non-fatal: 401 is handled by api interceptor
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.token, user?.badgeColor]);
 
   const login = (userData: User) => {
     const normalizedUser = { ...userData, role: normalizeRole(userData.role) };

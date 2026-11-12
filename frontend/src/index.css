@@ -259,6 +259,11 @@ input:focus {
     font-size: 0.9rem !important;
   }
 
+  .header-user-badge {
+    font-size: 0.68rem !important;
+    padding: 0.16rem 0.45rem !important;
+  }
+
   .card {
     padding: 1.1rem;
   }

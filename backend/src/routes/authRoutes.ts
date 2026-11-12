@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { verifyPassword, hashPassword, needsPasswordUpgrade } from '../utils/passwordUtils';
 import { createSessionToken } from '../utils/tokenUtils';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/authMiddleware';
+import { ensureUserBadgeColor } from '../services/userColorService';
 
 const router = express.Router();
 
@@ -42,6 +43,9 @@ router.post('/login', async (req, res) => {
       }
     }
 
+    // Ensure user has a persistent unique badgeColor
+    const badgeColor = await ensureUserBadgeColor(user.id, user.badgeColor);
+
     // Generate signed, expiring session token
     const token = createSessionToken({
       userId: user.id,
@@ -56,6 +60,7 @@ router.post('/login', async (req, res) => {
       username: user.username,
       name: user.name,
       role: user.role,
+      badgeColor,
       machine: user.machine
     });
   } catch (error) {
@@ -73,6 +78,7 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
         username: true,
         name: true,
         role: true,
+        badgeColor: true,
         active: true,
         machine: true
       }
@@ -82,7 +88,9 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return res.status(404).json({ error: 'Usuario no encontrado o inactivo' });
     }
 
-    res.json(user);
+    const badgeColor = await ensureUserBadgeColor(user.id, user.badgeColor);
+
+    res.json({ ...user, badgeColor });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

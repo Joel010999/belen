@@ -8,6 +8,7 @@ import authRoutes from './routes/authRoutes';
 import exportRoutes from './routes/exportRoutes';
 import clientSheetRoutes from './routes/clientSheetRoutes';
 import { getCurrentUsdExchangeRate, saveManualUsdExchangeRate } from './services/exchangeRateService';
+import { ensureAllUsersHaveBadgeColors } from './services/userColorService';
 import { authenticateToken, requireRoles } from './middleware/authMiddleware';
 import path from 'path';
 
@@ -202,6 +203,9 @@ app.delete('/api/audit', authenticateToken, requireRoles('ADMIN'), async (req, r
 });
 app.listen(port, () => {
   console.log(`Silcar Backend running on port ${port}`);
+  ensureAllUsersHaveBadgeColors().catch((err) => {
+    console.warn('Could not sync user badge colors on startup:', err);
+  });
 });
 
 export { prisma };

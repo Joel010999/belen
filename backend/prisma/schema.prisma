@@ -447,6 +447,7 @@ model User {
   name             String
   email            String?
   role             String
+  badgeColor       String?
   operatorId       Int?              @unique
   machineId        Int?              @unique
   active           Boolean           @default(true)

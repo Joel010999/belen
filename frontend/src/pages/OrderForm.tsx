@@ -152,13 +152,16 @@ export const OrderForm: React.FC = () => {
               laminationObservations: order.technicalSpec?.laminationObservations || ''
             },
             colorOrders: order.colorOrders?.length > 0
-              ? order.colorOrders.map((c: any) => ({
-                  sequence: c.sequence,
-                  colorName: c.colorName,
-                  formula: c.formula || '',
-                  lotNumber: c.lotNumber || '',
-                  changesToConsider: c.changesToConsider || ''
-                }))
+              ? [...order.colorOrders]
+                  .sort((a: any, b: any) => (a.sequence ?? 0) - (b.sequence ?? 0))
+                  .map((c: any, idx: number) => ({
+                    sequence: c.sequence || idx + 1,
+                    colorName: c.colorName || '',
+                    formula: c.formula || '',
+                    lotNumber: c.lotNumber || '',
+                    changesToConsider: c.changesToConsider || '',
+                    supplyId: c.supplyId ?? null
+                  }))
               : [{ sequence: 1, colorName: '', formula: '', lotNumber: '', changesToConsider: '' }]
           });
         }
@@ -309,9 +312,12 @@ export const OrderForm: React.FC = () => {
   };
 
   const handleColorChange = (index: number, field: string, value: string) => {
-    const nextColors = [...formData.colorOrders];
-    (nextColors[index] as any)[field] = value;
-    setFormData((prev) => ({ ...prev, colorOrders: nextColors }));
+    setFormData((prev) => {
+      const nextColors = prev.colorOrders.map((color, currentIndex) =>
+        currentIndex === index ? { ...color, [field]: value } : color
+      );
+      return { ...prev, colorOrders: nextColors };
+    });
   };
 
   const addColorRow = () => {
@@ -327,7 +333,12 @@ export const OrderForm: React.FC = () => {
   const removeColorRow = (index: number) => {
     setFormData((prev) => ({
       ...prev,
-      colorOrders: prev.colorOrders.filter((_, currentIndex) => currentIndex !== index)
+      colorOrders: prev.colorOrders
+        .filter((_, currentIndex) => currentIndex !== index)
+        .map((color, currentIndex) => ({
+          ...color,
+          sequence: currentIndex + 1
+        }))
     }));
   };
 
@@ -848,43 +859,75 @@ export const OrderForm: React.FC = () => {
       </FormSection>
 
       <FormSection title="Secuencia de Colores" icon={<Layers size={24} />}>
-        <div style={{ gridColumn: '1 / -1' }}>
-          <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 0.5rem' }}>
-            <thead>
-              <tr>
-                <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>#</th>
-                <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Color</th>
-                <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Formula</th>
-                <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Lote</th>
-                <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Cambios</th>
-                <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Accion</th>
-              </tr>
-            </thead>
-            <tbody>
-              {formData.colorOrders.map((color, index) => (
-                <tr key={index} style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
-                  <td style={{ padding: '1rem', color: 'var(--primary)', fontWeight: 800 }}>{color.sequence}°</td>
-                  <td style={{ padding: '0.5rem' }}>
-                    <input value={color.colorName} onChange={(e) => handleColorChange(index, 'colorName', e.target.value)} type="text" className="input" />
-                  </td>
-                  <td style={{ padding: '0.5rem' }}>
-                    <input value={color.formula} onChange={(e) => handleColorChange(index, 'formula', e.target.value)} type="text" className="input" />
-                  </td>
-                  <td style={{ padding: '0.5rem' }}>
-                    <input value={color.lotNumber || ''} onChange={(e) => handleColorChange(index, 'lotNumber', e.target.value)} type="text" className="input" />
-                  </td>
-                  <td style={{ padding: '0.5rem' }}>
-                    <input value={color.changesToConsider || ''} onChange={(e) => handleColorChange(index, 'changesToConsider', e.target.value)} type="text" className="input" />
-                  </td>
-                  <td style={{ padding: '0.5rem' }}>
-                    <button type="button" onClick={() => removeColorRow(index)} style={{ color: 'var(--danger)', background: 'none', padding: '0.5rem' }}>
-                      <Trash2 size={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+          {formData.colorOrders.length > 0 ? (
+            <div className="table-responsive" style={{ width: '100%', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 0.5rem' }}>
+                <thead>
+                  <tr>
+                    <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>#</th>
+                    <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Color</th>
+                    <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Formula</th>
+                    <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Lote</th>
+                    <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Cambios</th>
+                    <th className="label" style={{ textAlign: 'left', padding: '0.5rem' }}>Accion</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {formData.colorOrders.map((color, index) => (
+                    <tr key={index} style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
+                      <td data-label="#" style={{ padding: '1rem', color: 'var(--primary)', fontWeight: 800 }}>{color.sequence}°</td>
+                      <td data-label="Color" style={{ padding: '0.5rem', minWidth: '140px' }}>
+                        <input value={color.colorName} onChange={(e) => handleColorChange(index, 'colorName', e.target.value)} type="text" className="input" placeholder="Ej: Cyan / Blanco" />
+                      </td>
+                      <td data-label="Formula" style={{ padding: '0.5rem', minWidth: '140px' }}>
+                        <input value={color.formula} onChange={(e) => handleColorChange(index, 'formula', e.target.value)} type="text" className="input" placeholder="Formula" />
+                      </td>
+                      <td data-label="Lote" style={{ padding: '0.5rem', minWidth: '120px' }}>
+                        <input value={color.lotNumber || ''} onChange={(e) => handleColorChange(index, 'lotNumber', e.target.value)} type="text" className="input" placeholder="Lote" />
+                      </td>
+                      <td data-label="Cambios" style={{ padding: '0.5rem', minWidth: '150px' }}>
+                        <input value={color.changesToConsider || ''} onChange={(e) => handleColorChange(index, 'changesToConsider', e.target.value)} type="text" className="input" placeholder="Cambios a considerar" />
+                      </td>
+                      <td data-label="Accion" style={{ padding: '0.5rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => removeColorRow(index)}
+                          title="Eliminar fila de color"
+                          aria-label={`Eliminar fila de color ${color.sequence}`}
+                          style={{ color: 'var(--danger)', background: 'rgba(239, 68, 68, 0.1)', padding: '0.6rem', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div style={{ padding: '1rem', borderRadius: '8px', border: '1px dashed var(--border)', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              No hay colores cargados en esta secuencia.
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '0.75rem' }}>
+            <button
+              type="button"
+              onClick={addColorRow}
+              className="btn btn-secondary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                color: 'var(--accent)',
+                borderColor: 'rgba(56, 189, 248, 0.4)'
+              }}
+            >
+              <Plus size={18} />
+              <span>Agregar color</span>
+            </button>
+          </div>
         </div>
       </FormSection>
 

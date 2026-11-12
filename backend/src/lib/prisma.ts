@@ -7,6 +7,7 @@ dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env.local') });
 dotenv.config();
 
 import { PrismaClient } from '@prisma/client';
+import { pickAvailableBadgeColor } from '../utils/userColorUtils';
 
 function getSilcarDatabaseUrl(rawUrl: string): string {
   if (!rawUrl) return '';
@@ -35,6 +36,24 @@ const prisma = basePrisma.$extends({
   query: {
     $allModels: {
       async $allOperations({ model, operation, args, query }) {
+        // Auto-assign an available persistent badgeColor whenever a new User is created without one
+        if (model === 'User' && (operation === 'create' || operation === 'upsert')) {
+          const targetData: any = operation === 'create' ? (args as any)?.data : (args as any)?.create;
+          if (targetData && !targetData.badgeColor) {
+            try {
+              const existingUsers = await basePrisma.user.findMany({
+                select: { badgeColor: true }
+              });
+              targetData.badgeColor = pickAvailableBadgeColor(
+                existingUsers.map((u) => u.badgeColor),
+                existingUsers.length + 1
+              );
+            } catch (colorErr) {
+              console.warn('Could not auto-assign badgeColor on User create:', colorErr);
+            }
+          }
+        }
+
         const result = await query(args);
         
         const mutations = ['create', 'update', 'delete', 'upsert', 'createMany', 'updateMany', 'deleteMany'];

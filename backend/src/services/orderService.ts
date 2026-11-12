@@ -515,16 +515,17 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
 
     // 5. Create color sequence
     if (colorOrders && Array.isArray(colorOrders)) {
-      for (const color of colorOrders) {
+      for (let index = 0; index < colorOrders.length; index++) {
+        const color = colorOrders[index];
         await tx.colorOrder.create({
           data: {
             orderId: order.id,
-            sequence: parseSafeInt(color.sequence) || 0,
-            colorName: color.colorName,
-            lotNumber: color.lotNumber,
-            formula: color.formula,
+            sequence: parseSafeInt(color.sequence) || (index + 1),
+            colorName: color.colorName ?? '',
+            lotNumber: color.lotNumber ?? null,
+            formula: color.formula ?? null,
             supplyId: parseSafeInt(color.supplyId ?? color.insumoId),
-            changesToConsider: color.changesToConsider,
+            changesToConsider: color.changesToConsider ?? null,
           }
         });
       }
@@ -577,7 +578,7 @@ export const getAllOrders = async (machineId?: number, month?: string) => {
       product: true,
       products: { include: { product: true } },
       technicalSpec: true,
-      colorOrders: true,
+      colorOrders: { orderBy: { sequence: 'asc' } },
       consumptions: { include: { supply: true } },
       machine: true,
       processes: true,
@@ -603,7 +604,7 @@ export const getOrderById = async (id: number) => {
       product: true,
       products: { include: { product: true } },
       technicalSpec: true,
-      colorOrders: true,
+      colorOrders: { orderBy: { sequence: 'asc' } },
       consumptions: { include: { supply: true } },
       machine: true,
       operators: {
@@ -2096,14 +2097,16 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
 
     if (colorOrders && Array.isArray(colorOrders)) {
       await tx.colorOrder.deleteMany({ where: { orderId: id } });
-      for (const color of colorOrders) {
+      for (let index = 0; index < colorOrders.length; index++) {
+        const color = colorOrders[index];
         await tx.colorOrder.create({
           data: {
             orderId: id,
-            sequence: parseSafeInt(color.sequence) || 0,
-            colorName: color.colorName,
-            lotNumber: color.lotNumber,
-            formula: color.formula,
+            sequence: parseSafeInt(color.sequence) || (index + 1),
+            colorName: color.colorName ?? '',
+            lotNumber: color.lotNumber ?? null,
+            formula: color.formula ?? null,
+            changesToConsider: color.changesToConsider ?? null,
             supplyId: parseSafeInt(color.supplyId ?? color.insumoId),
           }
         });
