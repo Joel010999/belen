@@ -69,7 +69,7 @@ app.get('/api/clients/:id/technical-sheet', authenticateToken, async (req, res) 
   }
 });
 
-app.put('/api/clients/:id/technical-sheet', authenticateToken, requireRoles('ADMIN', 'VENDEDOR'), async (req, res) => {
+app.put('/api/clients/:id/technical-sheet', authenticateToken, requireRoles('ADMIN'), async (req, res) => {
   const clientId = parseInt(String(req.params.id));
   if (isNaN(clientId) || clientId <= 0) return res.status(400).json({ error: 'ID de cliente inválido' });
   const { content } = req.body;

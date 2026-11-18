@@ -1,6 +1,6 @@
 {
-  "totalTests": 30,
-  "passedTests": 30,
+  "totalTests": 41,
+  "passedTests": 41,
   "failedTests": 0,
   "results": [
     {
@@ -152,6 +152,61 @@
       "name": "CSV válido importado atómicamente",
       "status": "PASS",
       "details": "status: 200"
+    },
+    {
+      "name": "ENCARGADO_PLANTA registra checklist en IMPRESION sin machineId",
+      "status": "PASS",
+      "details": "status: 201"
+    },
+    {
+      "name": "ENCARGADO_PLANTA registra checklist en LAMINACION (multietapa)",
+      "status": "PASS",
+      "details": "status: 201"
+    },
+    {
+      "name": "ENCARGADO_PLANTA registra control de calidad",
+      "status": "PASS",
+      "details": "status: 201"
+    },
+    {
+      "name": "ENCARGADO_PLANTA registra tiempos de producción",
+      "status": "PASS",
+      "details": "status: 201"
+    },
+    {
+      "name": "ENCARGADO_PLANTA registra consumos de producción",
+      "status": "PASS",
+      "details": "status: 200"
+    },
+    {
+      "name": "VENDEDOR no puede crear órdenes (HTTP 403)",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "VENDEDOR no puede editar órdenes (HTTP 403)",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "VENDEDOR no puede modificar ficha técnica de cliente (HTTP 403)",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "ADMIN puede editar orden activa exitosamente (HTTP 200)",
+      "status": "PASS",
+      "details": "status: 200"
+    },
+    {
+      "name": "VENDEDOR no puede reabrir órdenes finalizadas (HTTP 403)",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "ADMIN reapertura rechaza motivo menor a 3 caracteres (HTTP 400)",
+      "status": "PASS",
+      "details": "status: 400"
     }
   ]
 }

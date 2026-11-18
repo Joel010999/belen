@@ -12,7 +12,8 @@ export const createOrder = async (req: Request, res: Response) => {
     const order = await orderService.createOrder(req.body, getActor(req));
     res.status(201).json(order);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -21,7 +22,8 @@ export const updateOrder = async (req: Request, res: Response) => {
     const order = await orderService.updateOrder(parseInt(req.params.id as string), req.body, getActor(req));
     res.json(order);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -56,7 +58,8 @@ export const createProcess = async (req: Request, res: Response) => {
     const process = await orderService.createProcess(req.body, getActor(req));
     res.status(201).json(process);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -95,7 +98,8 @@ export const finalizeOrder = async (req: Request, res: Response) => {
     const order = await orderService.finalizeOrder(parseInt(req.params.id as string), getActor(req));
     res.json(order);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -118,7 +122,8 @@ export const deleteOrder = async (req: Request, res: Response) => {
     await orderService.deleteOrder(parseInt(req.params.id as string), getActor(req));
     res.status(204).send();
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -170,7 +175,8 @@ export const changeStatus = async (req: Request, res: Response) => {
     const order = await orderService.changeStatus(parseInt(req.params.id as string), req.body.status, getActor(req));
     res.json(order);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 

@@ -1117,9 +1117,11 @@ const StageCard = ({
   onOpenQuality: () => void;
   onRefresh: () => Promise<void>;
 }) => {
+  const { user } = useAuth();
   const approved = Boolean(order?.[stage.field]);
   const checklistSaved = order?.checklists?.some((item: any) => item.stage === stage.value);
   const qualitySaved = order?.qualityControls?.some((item: any) => item.stage === stage.value);
+  const canEditPlant = user?.role === 'ADMIN' || user?.role === 'MACHINE' || user?.role === 'ENCARGADO_PLANTA';
 
   return (
     <div style={{ border: '1px solid var(--border)', borderRadius: '14px', padding: '1rem 1.1rem', backgroundColor: 'rgba(255,255,255,0.02)' }}>
@@ -1139,20 +1141,22 @@ const StageCard = ({
         <MiniStatus label="Calidad" ok={qualitySaved} />
       </div>
 
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <button className="btn" onClick={onOpenChecklist} style={{ border: '1px solid var(--border)', color: 'var(--text-main)', backgroundColor: 'rgba(255,255,255,0.03)' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <CheckSquare size={16} />
-            <span>{checklistSaved ? 'Editar checklist' : 'Cargar checklist'}</span>
-          </span>
-        </button>
-        <button className="btn" onClick={onOpenQuality} style={{ border: '1px solid var(--border)', color: 'var(--text-main)', backgroundColor: 'rgba(255,255,255,0.03)' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FlaskConical size={16} />
-            <span>{qualitySaved ? 'Editar calidad' : 'Cargar calidad'}</span>
-          </span>
-        </button>
-      </div>
+      {canEditPlant && (
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button className="btn" onClick={onOpenChecklist} style={{ border: '1px solid var(--border)', color: 'var(--text-main)', backgroundColor: 'rgba(255,255,255,0.03)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <CheckSquare size={16} />
+              <span>{checklistSaved ? 'Editar checklist' : 'Cargar checklist'}</span>
+            </span>
+          </button>
+          <button className="btn" onClick={onOpenQuality} style={{ border: '1px solid var(--border)', color: 'var(--text-main)', backgroundColor: 'rgba(255,255,255,0.03)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <FlaskConical size={16} />
+              <span>{qualitySaved ? 'Editar calidad' : 'Cargar calidad'}</span>
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

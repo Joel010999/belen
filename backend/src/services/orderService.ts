@@ -195,6 +195,13 @@ const normalizeRole = (role?: string) => {
 
   if (!normalized || normalized.includes('ADMIN')) return 'ADMIN';
   if (
+    normalized === 'ENCARGADO_PLANTA' ||
+    normalized === 'ENCARGADO' ||
+    normalized.includes('ENCARGADO')
+  ) {
+    return 'ENCARGADO_PLANTA';
+  }
+  if (
     normalized === 'MACHINE' ||
     normalized.includes('MAQUINA') ||
     normalized.includes('OPERARIO') ||

@@ -61,7 +61,7 @@ const AppContent = () => {
             <Route
               path="/ordenes/nueva"
               element={
-                <ProtectedRoute allowedRoles={['ADMIN', 'VENDEDOR']}>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
                   <OrderForm />
                 </ProtectedRoute>
               }
@@ -69,7 +69,7 @@ const AppContent = () => {
             <Route
               path="/ordenes/editar/:id"
               element={
-                <ProtectedRoute allowedRoles={['ADMIN', 'VENDEDOR']}>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
                   <OrderForm />
                 </ProtectedRoute>
               }

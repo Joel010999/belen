@@ -8,10 +8,10 @@ const router = Router();
 router.use(authenticateToken);
 router.use(requireRoles('ADMIN', 'MACHINE', 'VENDEDOR', 'ENCARGADO_PLANTA'));
 
-// Creation, deletion, edit and financial cost stats
-router.post('/', requireRoles('ADMIN', 'VENDEDOR'), orderController.createOrder);
+// Creation, deletion, edit and financial cost stats (restricted to ADMIN)
+router.post('/', requireRoles('ADMIN'), orderController.createOrder);
 router.delete('/:id', requireRoles('ADMIN'), orderController.deleteOrder);
-router.put('/:id', requireRoles('ADMIN', 'VENDEDOR'), orderController.updateOrder);
+router.put('/:id', requireRoles('ADMIN'), orderController.updateOrder);
 router.get('/stats/costs', requireRoles('ADMIN'), orderController.getCostStats);
 router.post('/:id/reopen', requireRoles('ADMIN'), orderController.reopenFinishedOrder);
 
