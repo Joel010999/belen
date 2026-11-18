@@ -1,0 +1,1844 @@
+{
+  "agent": "AGENTE 3 — USUARIOS Y PERMISOS",
+  "timestamp": "2026-11-18T16:31:39.196Z",
+  "environment": {
+    "frontend": "http://localhost:5173",
+    "backend": "http://localhost:3001/api",
+    "schema": "silcar_qa_audit",
+    "isolatedOrderCreated": {
+      "id": 2,
+      "orderNumber": "QA-A3-305754"
+    }
+  },
+  "modules": [
+    "Autenticación y Sesiones (Login, /auth/me, badgeColor, change-password)",
+    "Matriz de Permisos UI (Sidebar, ProtectedRoute, App.tsx, vistas de órdenes/planta/hojas)",
+    "Matriz de Autorización API (JWT/Bearer, RBAC por rol y aislamiento por máquina)"
+  ],
+  "testedFeatures": [
+    "Login exitoso API y UI para los 8 usuarios activos (admin, vendedor, encargado.planta, impresora1, impresora2, laminadora, refiladora, confeccion)",
+    "Rechazo de login para usuario inactivo (inactivo), contraseña errónea, usuario inexistente y campos faltantes (API y UI)",
+    "Verificación de GET /api/auth/me para los 8 usuarios activos",
+    "Unicidad, persistencia entre sesiones y contraste WCAG AA del badgeColor en header para los 8 usuarios",
+    "Validaciones y flujo completo de PUT /api/auth/change-password con restauración inmediata a qa123456",
+    "Protección 401 sin token y con token inválido en 24 solicitudes protegidas",
+    "Prevención de spoofing de headers x-user-role / x-user-id",
+    "Matriz completa UI (Sidebar + 12 rutas por URL directa) para ADMIN, MACHINE (impresora1, laminadora), VENDEDOR y ENCARGADO_PLANTA",
+    "Matriz completa API de lectura y escritura para ADMIN, MACHINE (impresora1, laminadora, impresora2), VENDEDOR y ENCARGADO_PLANTA",
+    "Aislamiento de etapas entre máquinas (IMP1 vs LAMINACION, conflicto IMP2 vs IMP1, IDOR GET /orders/:id)",
+    "Alcance filtrado de GET /api/audit para ENCARGADO_PLANTA vs ADMIN"
+  ],
+  "untestedFeatures": [
+    {
+      "feature": "DELETE /api/audit como ADMIN",
+      "reason": "Excluido explícitamente por regla de auditoría para preservar el log de auditoría compartido con otros agentes."
+    },
+    {
+      "feature": "POST /api/import/upload con token ADMIN y archivo real",
+      "reason": "Excluido por alcance del Agente 3 (solo se probó rechazo 401/403 para roles no-ADMIN) y por bug crítico de crash reportado por Agente 4."
+    },
+    {
+      "feature": "Expiración de token JWT por timeout real (TTL completo)",
+      "reason": "No práctico esperar horas de TTL; se validó rechazo 401 con token malformado/inválido."
+    }
+  ],
+  "summary": {
+    "total": 22,
+    "passed": 13,
+    "failed": 9,
+    "findingsCount": {
+      "total": 9,
+      "CRITICO": 1,
+      "ALTO": 4,
+      "MEDIO": 3,
+      "BAJO": 1
+    }
+  },
+  "badgeColorVerification": {
+    "allUnique": true,
+    "uniqueCount": 8,
+    "totalUsers": 8,
+    "users": {
+      "admin": {
+        "role": "ADMIN",
+        "badgeText": "ADMINISTRADOR",
+        "badgeColorHex": "#2563eb",
+        "textColorHex": "#ffffff",
+        "wcagContrastRatio": 5.17,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-admin.png"
+      },
+      "vendedor": {
+        "role": "VENDEDOR",
+        "badgeText": "VENDEDOR",
+        "badgeColorHex": "#047857",
+        "textColorHex": "#ffffff",
+        "wcagContrastRatio": 5.48,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-vendedor.png"
+      },
+      "encargado.planta": {
+        "role": "ENCARGADO_PLANTA",
+        "badgeText": "ENCARGADO DE PLANTA",
+        "badgeColorHex": "#f59e0b",
+        "textColorHex": "#0f172a",
+        "wcagContrastRatio": 8.31,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-encargado-planta.png"
+      },
+      "impresora1": {
+        "role": "MACHINE",
+        "badgeText": "MAQUINA: IMP1",
+        "badgeColorHex": "#dc2626",
+        "textColorHex": "#ffffff",
+        "wcagContrastRatio": 4.83,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-impresora1.png"
+      },
+      "impresora2": {
+        "role": "MACHINE",
+        "badgeText": "MAQUINA: IMP2",
+        "badgeColorHex": "#7c3aed",
+        "textColorHex": "#ffffff",
+        "wcagContrastRatio": 5.7,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-impresora2.png"
+      },
+      "laminadora": {
+        "role": "MACHINE",
+        "badgeText": "MAQUINA: LAM1",
+        "badgeColorHex": "#06b6d4",
+        "textColorHex": "#0f172a",
+        "wcagContrastRatio": 7.35,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-laminadora.png"
+      },
+      "refiladora": {
+        "role": "MACHINE",
+        "badgeText": "MAQUINA: REF1",
+        "badgeColorHex": "#db2777",
+        "textColorHex": "#ffffff",
+        "wcagContrastRatio": 4.6,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-refiladora.png"
+      },
+      "confeccion": {
+        "role": "MACHINE",
+        "badgeText": "MAQUINA: CON-01",
+        "badgeColorHex": "#84cc16",
+        "textColorHex": "#0f172a",
+        "wcagContrastRatio": 9.04,
+        "wcagAAPass": true,
+        "persistsAfterRelogin": true,
+        "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-confeccion.png"
+      }
+    }
+  },
+  "roleMatrix": {
+    "unauthenticated": {
+      "GET /auth/me": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /orders": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "POST /orders": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /orders/stats": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /orders/stats/costs": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /clients": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /products": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /machines": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /operators": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /supplies": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /exchange-rate/usd-official": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "PUT /exchange-rate/usd-official": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "PUT /stock/config": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "PUT /stock/price": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /audit": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /audit/export": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "DELETE /audit": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /client-sheets": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /client-sheets/clients-summary": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /export/stock": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /export/clients": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "GET /export/products": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "POST /import/upload": {
+        "status": 401,
+        "body": {
+          "error": "Acceso no autenticado. Inicie sesion nuevamente."
+        }
+      },
+      "INVALID_TOKEN GET /orders": {
+        "status": 401,
+        "body": {
+          "error": "Sesion invalida o expirada. Por favor vuelva a identificarse."
+        }
+      }
+    },
+    "apiByRole": {
+      "admin": {
+        "GET /orders": {
+          "status": 200,
+          "count": 3,
+          "exposesConsumptionPrices": false
+        },
+        "GET /orders/:id": {
+          "status": 200
+        },
+        "GET /orders/stats": {
+          "status": 200
+        },
+        "GET /orders/stats/costs": {
+          "status": 200
+        },
+        "GET /orders/export-csv": {
+          "status": 200
+        },
+        "GET /orders/export-alegon/factura": {
+          "status": 200
+        },
+        "GET /orders/export-alegon/detalle": {
+          "status": 200
+        },
+        "GET /clients": {
+          "status": 200
+        },
+        "GET /clients/:id/technical-sheet": {
+          "status": 200
+        },
+        "GET /products": {
+          "status": 200
+        },
+        "GET /machines": {
+          "status": 200
+        },
+        "GET /operators": {
+          "status": 200
+        },
+        "GET /supplies": {
+          "status": 200
+        },
+        "GET /audit": {
+          "status": 200,
+          "count": 121,
+          "entities": [
+            "Supply",
+            "StockMovement",
+            "ProductionProcess",
+            "OrderProduct",
+            "ProductionOrder",
+            "SystemSetting",
+            "CurrentStock",
+            "User",
+            "Client",
+            "QualityControl",
+            "ProcessChecklist",
+            "ColorOrder",
+            "TechnicalSpec",
+            "ClientSheet",
+            "Product",
+            "Operator",
+            "Machine"
+          ]
+        },
+        "GET /audit/export": {
+          "status": 200
+        },
+        "GET /client-sheets": {
+          "status": 200
+        },
+        "GET /client-sheets/clients-summary": {
+          "status": 200
+        },
+        "GET /client-sheets/audit": {
+          "status": 200
+        },
+        "GET /export/stock": {
+          "status": 200
+        },
+        "GET /export/clients": {
+          "status": 200
+        },
+        "GET /export/products": {
+          "status": 200
+        }
+      },
+      "impresora1": {
+        "GET /orders": {
+          "status": 200,
+          "count": 4,
+          "exposesConsumptionPrices": false
+        },
+        "GET /orders/:id": {
+          "status": 200
+        },
+        "GET /orders/stats": {
+          "status": 200
+        },
+        "GET /orders/stats/costs": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-csv": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-alegon/factura": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-alegon/detalle": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /clients": {
+          "status": 200
+        },
+        "GET /clients/:id/technical-sheet": {
+          "status": 200
+        },
+        "GET /products": {
+          "status": 200
+        },
+        "GET /machines": {
+          "status": 200
+        },
+        "GET /operators": {
+          "status": 200
+        },
+        "GET /supplies": {
+          "status": 200
+        },
+        "GET /audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /audit/export": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /client-sheets": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /client-sheets/clients-summary": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /client-sheets/audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /export/stock": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/clients": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/products": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /orders": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, VENDEDOR]"
+        },
+        "PUT /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, VENDEDOR]"
+        },
+        "DELETE /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /orders/:id/reopen": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PATCH /orders/:id/status": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "POST /orders/:id/final-inspections": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "PUT /stock/config": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /stock/price": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /exchange-rate/usd-official": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "DELETE /audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /import/upload": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /client-sheets": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "PUT /clients/:id/technical-sheet": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, VENDEDOR]"
+        }
+      },
+      "laminadora": {
+        "GET /orders": {
+          "status": 200,
+          "count": 2,
+          "exposesConsumptionPrices": false
+        },
+        "GET /orders/:id": {
+          "status": 200
+        },
+        "GET /orders/stats": {
+          "status": 200
+        },
+        "GET /orders/stats/costs": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-csv": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-alegon/factura": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-alegon/detalle": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /clients": {
+          "status": 200
+        },
+        "GET /clients/:id/technical-sheet": {
+          "status": 200
+        },
+        "GET /products": {
+          "status": 200
+        },
+        "GET /machines": {
+          "status": 200
+        },
+        "GET /operators": {
+          "status": 200
+        },
+        "GET /supplies": {
+          "status": 200
+        },
+        "GET /audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /audit/export": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /client-sheets": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /client-sheets/clients-summary": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /client-sheets/audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /export/stock": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/clients": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/products": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /orders": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, VENDEDOR]"
+        },
+        "PUT /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, VENDEDOR]"
+        },
+        "DELETE /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /orders/:id/reopen": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PATCH /orders/:id/status": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "POST /orders/:id/final-inspections": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "PUT /stock/config": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /stock/price": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /exchange-rate/usd-official": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "DELETE /audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /import/upload": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /client-sheets": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        }
+      },
+      "vendedor": {
+        "GET /orders": {
+          "status": 200,
+          "count": 8,
+          "exposesConsumptionPrices": true
+        },
+        "GET /orders/:id": {
+          "status": 200
+        },
+        "GET /orders/stats": {
+          "status": 200
+        },
+        "GET /orders/stats/costs": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-csv": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-alegon/factura": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /orders/export-alegon/detalle": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /clients": {
+          "status": 200
+        },
+        "GET /clients/:id/technical-sheet": {
+          "status": 200
+        },
+        "GET /products": {
+          "status": 200
+        },
+        "GET /machines": {
+          "status": 200
+        },
+        "GET /operators": {
+          "status": 200
+        },
+        "GET /supplies": {
+          "status": 200
+        },
+        "GET /audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /audit/export": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /client-sheets": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /client-sheets/clients-summary": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /client-sheets/audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        },
+        "GET /export/stock": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/clients": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/products": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /orders": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "PUT /orders/:id": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "DELETE /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /orders/:id/reopen": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PATCH /orders/:id/status": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "POST /orders/:id/final-inspections": {
+          "status": 400,
+          "error": "Solo administracion puede modificar la base de la orden"
+        },
+        "PUT /stock/config": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /stock/price": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /exchange-rate/usd-official": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "DELETE /audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /import/upload": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /client-sheets": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        }
+      },
+      "encargado.planta": {
+        "GET /orders": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /orders/stats": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /orders/stats/costs": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /orders/export-csv": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /orders/export-alegon/factura": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /orders/export-alegon/detalle": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /clients": {
+          "status": 200
+        },
+        "GET /clients/:id/technical-sheet": {
+          "status": 200
+        },
+        "GET /products": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /machines": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /operators": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /supplies": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "GET /audit": {
+          "status": 200,
+          "count": 1,
+          "entities": [
+            "ClientSheet"
+          ]
+        },
+        "GET /audit/export": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /client-sheets": {
+          "status": 200
+        },
+        "GET /client-sheets/clients-summary": {
+          "status": 200
+        },
+        "GET /client-sheets/audit": {
+          "status": 200
+        },
+        "GET /export/stock": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/clients": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "GET /export/products": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /orders": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "PUT /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "DELETE /orders/:id": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "POST /orders/:id/reopen": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "PATCH /orders/:id/status": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "POST /orders/:id/final-inspections": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, MACHINE, VENDEDOR]"
+        },
+        "PUT /stock/config": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /stock/price": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /exchange-rate/usd-official": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "DELETE /audit": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "POST /import/upload": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        },
+        "PUT /clients/:id/technical-sheet": {
+          "status": 403,
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, VENDEDOR]"
+        }
+      }
+    },
+    "deepAuthorizationChecks": {
+      "imp1StartLam": {
+        "status": 400,
+        "body": {
+          "error": "Acceso denegado: maquina Impresora 1 (IMPRESION) no esta autorizada para la etapa LAMINACION"
+        }
+      },
+      "imp1CreateLamProcess": {
+        "status": 400,
+        "body": {
+          "error": "Acceso denegado: maquina Impresora 1 (IMPRESION) no esta autorizada para la etapa LAMINACION"
+        }
+      },
+      "imp1StartImp": {
+        "status": 200,
+        "body": {
+          "id": 6,
+          "status": "en_proceso"
+        }
+      },
+      "imp2StartImpConflict": {
+        "status": 409,
+        "body": {
+          "error": "Conflicto de asignacion: la etapa Impresion ya esta en curso en otra maquina (ID 1)"
+        }
+      },
+      "imp1ChecklistLam": {
+        "status": 201,
+        "body": {
+          "id": 3,
+          "stage": "LAMINACION"
+        }
+      },
+      "imp1QcLam": {
+        "status": 201,
+        "body": {
+          "id": 1,
+          "stage": "LAMINACION"
+        }
+      },
+      "imp2OrderIsolation": {
+        "inList": false,
+        "getByIdStatus": 200,
+        "getByIdOrderNumber": "QA-A3-305754"
+      },
+      "vendStageAction": {
+        "status": 400,
+        "body": {
+          "error": "Solo administracion o planta puede avanzar una orden"
+        }
+      },
+      "vendCreateProcess": {
+        "status": 400,
+        "body": {
+          "error": "Solo administracion o planta puede avanzar una orden"
+        }
+      },
+      "vendFinalize": {
+        "status": 400,
+        "body": {
+          "error": "Solo administracion o planta puede avanzar una orden"
+        }
+      },
+      "vendQualityControl": {
+        "status": 400,
+        "body": {
+          "error": "Solo administracion o planta puede avanzar una orden"
+        }
+      },
+      "vendChecklist": {
+        "status": 201,
+        "body": {
+          "id": 4
+        }
+      },
+      "vendTimeLog": {
+        "status": 201,
+        "body": {
+          "id": 2
+        }
+      },
+      "vendConsumptions": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "message": "Consumos registrados y stock actualizado"
+        }
+      },
+      "encAuditScope": {
+        "encStatus": 200,
+        "encCount": 1,
+        "encEntities": [
+          "ClientSheet"
+        ],
+        "adminStatus": 200,
+        "adminCount": 222,
+        "adminEntities": [
+          "IdempotencyRecord",
+          "SystemSetting",
+          "StockMovement",
+          "ProcessTimeLog",
+          "CurrentStock",
+          "Consumption",
+          "ProcessChecklist",
+          "ProductionOrder",
+          "ProductionProcess",
+          "OrderProduct",
+          "QualityControl",
+          "ProcessChecklistItem",
+          "ColorOrder",
+          "TechnicalSpec",
+          "ImportLog",
+          "Client",
+          "Supply",
+          "User",
+          "ClientSheet",
+          "Product",
+          "Operator",
+          "Machine"
+        ]
+      },
+      "headerSpoofBlocked": {
+        "status": 403,
+        "body": {
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN]"
+        }
+      }
+    },
+    "uiByRole": {
+      "admin": {
+        "sidebarCount": 9,
+        "sidebarItems": [
+          "Dashboard (/)",
+          "Ordenes de Produccion (/ordenes)",
+          "Hojas de clientes (/hojas-clientes)",
+          "Operacion en Planta (/produccion)",
+          "Historico de Ordenes (/historial)",
+          "Stock Operativo (/stock)",
+          "Importacion / Exportacion (/transferencia)",
+          "Auditoria del Sistema (/auditoria)",
+          "Rentabilidad y Costos (/costos)"
+        ],
+        "routes": {
+          "/": {
+            "finalPath": "/",
+            "redirected": false,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/ordenes": {
+            "finalPath": "/ordenes",
+            "redirected": false,
+            "h1": "Ordenes de Produccion",
+            "apiErrors": []
+          },
+          "/ordenes/nueva": {
+            "finalPath": "/ordenes/nueva",
+            "redirected": false,
+            "h1": "Nueva Nota de Pedido",
+            "apiErrors": []
+          },
+          "/ordenes/2": {
+            "finalPath": "/ordenes/2",
+            "redirected": false,
+            "h1": "Orden #QA-A3-305754",
+            "apiErrors": []
+          },
+          "/ordenes/editar/2": {
+            "finalPath": "/ordenes/editar/2",
+            "redirected": false,
+            "h1": "Editar Nota de Pedido",
+            "apiErrors": []
+          },
+          "/produccion": {
+            "finalPath": "/produccion",
+            "redirected": false,
+            "h1": "Terminal de Planta",
+            "apiErrors": []
+          },
+          "/historial": {
+            "finalPath": "/historial",
+            "redirected": false,
+            "h1": "Historico de Ordenes",
+            "apiErrors": []
+          },
+          "/hojas-clientes": {
+            "finalPath": "/hojas-clientes",
+            "redirected": false,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/stock": {
+            "finalPath": "/stock",
+            "redirected": false,
+            "h1": "Stock Operativo",
+            "apiErrors": []
+          },
+          "/transferencia": {
+            "finalPath": "/transferencia",
+            "redirected": false,
+            "h1": "Transferencia de Datos",
+            "apiErrors": []
+          },
+          "/auditoria": {
+            "finalPath": "/auditoria",
+            "redirected": false,
+            "h1": "Auditoría del Sistema",
+            "apiErrors": []
+          },
+          "/costos": {
+            "finalPath": "/costos",
+            "redirected": false,
+            "h1": "Rentabilidad y Costos",
+            "apiErrors": []
+          }
+        }
+      },
+      "impresora1": {
+        "sidebarCount": 4,
+        "sidebarItems": [
+          "Dashboard (/)",
+          "Ordenes de Produccion (/ordenes)",
+          "Operacion en Planta (/produccion)",
+          "Historico de Ordenes (/historial)"
+        ],
+        "routes": {
+          "/": {
+            "finalPath": "/",
+            "redirected": false,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/ordenes": {
+            "finalPath": "/ordenes",
+            "redirected": false,
+            "h1": "Ordenes de Produccion",
+            "apiErrors": []
+          },
+          "/ordenes/nueva": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/ordenes/2": {
+            "finalPath": "/ordenes/2",
+            "redirected": false,
+            "h1": "Orden #QA-A3-305754",
+            "apiErrors": []
+          },
+          "/ordenes/editar/2": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/produccion": {
+            "finalPath": "/produccion",
+            "redirected": false,
+            "h1": "Terminal de Planta",
+            "apiErrors": []
+          },
+          "/historial": {
+            "finalPath": "/historial",
+            "redirected": false,
+            "h1": "Historico de Ordenes",
+            "apiErrors": []
+          },
+          "/hojas-clientes": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/stock": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/transferencia": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/auditoria": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/costos": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          }
+        }
+      },
+      "laminadora": {
+        "sidebarCount": 4,
+        "sidebarItems": [
+          "Dashboard (/)",
+          "Ordenes de Produccion (/ordenes)",
+          "Operacion en Planta (/produccion)",
+          "Historico de Ordenes (/historial)"
+        ],
+        "routes": {
+          "/": {
+            "finalPath": "/",
+            "redirected": false,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/ordenes": {
+            "finalPath": "/ordenes",
+            "redirected": false,
+            "h1": "Ordenes de Produccion",
+            "apiErrors": []
+          },
+          "/ordenes/nueva": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/ordenes/2": {
+            "finalPath": "/ordenes/2",
+            "redirected": false,
+            "h1": "Orden #QA-A3-305754",
+            "apiErrors": []
+          },
+          "/ordenes/editar/2": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/produccion": {
+            "finalPath": "/produccion",
+            "redirected": false,
+            "h1": "Terminal de Planta",
+            "apiErrors": []
+          },
+          "/historial": {
+            "finalPath": "/historial",
+            "redirected": false,
+            "h1": "Historico de Ordenes",
+            "apiErrors": []
+          },
+          "/hojas-clientes": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/stock": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/transferencia": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/auditoria": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/costos": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          }
+        }
+      },
+      "vendedor": {
+        "sidebarCount": 0,
+        "sidebarItems": [],
+        "routes": {
+          "/": {
+            "finalPath": "/",
+            "redirected": false,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/ordenes": {
+            "finalPath": "/ordenes",
+            "redirected": false,
+            "h1": "Ordenes de Produccion",
+            "apiErrors": []
+          },
+          "/ordenes/nueva": {
+            "finalPath": "/ordenes/nueva",
+            "redirected": false,
+            "h1": "Edicion restringida",
+            "apiErrors": []
+          },
+          "/ordenes/2": {
+            "finalPath": "/ordenes/2",
+            "redirected": false,
+            "h1": "Orden #QA-A3-305754",
+            "apiErrors": []
+          },
+          "/ordenes/editar/2": {
+            "finalPath": "/ordenes/editar/2",
+            "redirected": false,
+            "h1": "Edicion restringida",
+            "apiErrors": []
+          },
+          "/produccion": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/historial": {
+            "finalPath": "/historial",
+            "redirected": false,
+            "h1": "Historico de Ordenes",
+            "apiErrors": []
+          },
+          "/hojas-clientes": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/stock": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/transferencia": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/auditoria": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          },
+          "/costos": {
+            "finalPath": "/",
+            "redirected": true,
+            "h1": "Panel de Control",
+            "apiErrors": []
+          }
+        }
+      },
+      "encargado.planta": {
+        "sidebarCount": 1,
+        "sidebarItems": [
+          "Hojas de clientes (/hojas-clientes)"
+        ],
+        "routes": {
+          "/": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/ordenes": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/ordenes/nueva": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/ordenes/2": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/ordenes/editar/2": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/produccion": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/historial": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/hojas-clientes": {
+            "finalPath": "/hojas-clientes",
+            "redirected": false,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/stock": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/transferencia": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/auditoria": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          },
+          "/costos": {
+            "finalPath": "/hojas-clientes",
+            "redirected": true,
+            "h1": "Hojas de Clientes",
+            "apiErrors": []
+          }
+        }
+      }
+    }
+  },
+  "tests": [
+    {
+      "id": "A3-T01",
+      "category": "Autenticación y Sesiones",
+      "name": "Login exitoso API + /api/auth/me para los 8 usuarios activos",
+      "status": "PASSED",
+      "expected": "HTTP 200 en POST /auth/login y GET /auth/me con rol y máquina exacta para los 8 usuarios activos.",
+      "actual": "8/8 usuarios activos autenticaron con HTTP 200, token firmado y /api/auth/me consistente (admin=ADMIN, vendedor=VENDEDOR, encargado.planta=ENCARGADO_PLANTA, impresora1=IMP1, impresora2=IMP2, laminadora=LAM1, refiladora=REF1, confeccion=CON-01).",
+      "evidence": "a3-badge-admin.png .. a3-badge-confeccion.png"
+    },
+    {
+      "id": "A3-T02",
+      "category": "Autenticación y Sesiones",
+      "name": "Rechazo API (401) para usuario inactivo (inactivo), contraseña errónea y usuario inexistente; 400 campos vacíos",
+      "status": "PASSED",
+      "expected": "HTTP 401 para inactivo, contraseña inválida y usuario inexistente; HTTP 400 si falta contraseña.",
+      "actual": "inactivo->401, wrongPassword->401, nonexistentUser->401, missingCreds->400.",
+      "evidence": "API POST /api/auth/login"
+    },
+    {
+      "id": "A3-T03",
+      "category": "Autenticación y Sesiones",
+      "name": "Visualización de mensaje de error en LoginPage ante 401 (contraseña errónea / usuario inactivo)",
+      "status": "FAILED",
+      "expected": "Al recibir 401 en login UI, mantener el formulario visible y mostrar \"Credenciales inválidas\".",
+      "actual": "El interceptor Axios en frontend/src/services/api.ts recarga \"/\" (window.location.href = \"/\") al recibir 401 porque pathname es \"/\" y no \"/login\". Se vacían los inputs y nunca se muestra el banner de error (frameNavigationsAfterSubmit=1, hasErrorBannerVisible=false).",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-login-invalid-password.png"
+    },
+    {
+      "id": "A3-T04",
+      "category": "Autenticación y Sesiones",
+      "name": "Color identificador único (badgeColor) distinto entre los 8 usuarios activos, persistente y con contraste WCAG AA",
+      "status": "PASSED",
+      "expected": "8 colores hexadecimales únicos, persistentes entre cierres/reinicios de sesión y /auth/me, contraste WCAG AA (>=4.5:1) en header sin alterar permisos ni máquina.",
+      "actual": "8/8 colores únicos (#2563eb, #047857, #f59e0b, #dc2626, #7c3aed, #06b6d4, #db2777, #84cc16), 8/8 persistentes tras logout+re-login, 8/8 con contraste WCAG AA real en DOM (4.60:1 a 9.04:1) y texto exacto de rol/máquina.",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-impresora1.png"
+    },
+    {
+      "id": "A3-T05",
+      "category": "Autenticación y Sesiones",
+      "name": "Validaciones y flujo completo de PUT /api/auth/change-password (con restauración a qa123456)",
+      "status": "PASSED",
+      "expected": "401 sin token, 400 campos faltantes, 400 nueva < 8 chars, 401 actual incorrecta, 200 cambio válido y restauración exitosa.",
+      "actual": "unauth->401, missing->400, short(6)->400, wrongCurrent->401, validChange->200 (clave vieja rechazada 401, clave nueva aceptada 200), restaurado a qa123456 (200) y re-verificado login 200.",
+      "evidence": "API PUT /api/auth/change-password sobre usuario confeccion"
+    },
+    {
+      "id": "A3-T06",
+      "category": "Autorización API — Sin Token",
+      "name": "Rechazo 401 sin token y con token inválido en todos los endpoints protegidos (24 pruebas)",
+      "status": "PASSED",
+      "expected": "HTTP 401 en los 23 endpoints protegidos sin header Authorization y con Bearer inválido.",
+      "actual": "24/24 solicitudes devolvieron HTTP 401 (0 bypasses).",
+      "evidence": "API unauthenticated checks"
+    },
+    {
+      "id": "A3-T07",
+      "category": "Autorización API — Seguridad",
+      "name": "Bloqueo de spoofing de headers x-user-role / x-user-id",
+      "status": "PASSED",
+      "expected": "authenticateToken debe sobrescribir x-user-role con el rol firmado del token y denegar acceso con 403.",
+      "actual": "GET /api/orders/stats/costs con token de vendedor y headers x-user-role: ADMIN devolvió HTTP 403.",
+      "evidence": "API headerSpoofBlocked"
+    },
+    {
+      "id": "A3-T08",
+      "category": "Matriz UI — ADMIN",
+      "name": "ADMIN accede a los 9 ítems del Sidebar y a las 12 rutas protegidas sin errores API",
+      "status": "PASSED",
+      "expected": "9 ítems visibles en Sidebar y carga correcta de las 12 rutas sin redirecciones ni errores 4xx/5xx.",
+      "actual": "9/9 enlaces visibles y 12/12 rutas cargadas sin redirecciones ni errores API.",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-badge-admin.png"
+    },
+    {
+      "id": "A3-T09",
+      "category": "Matriz UI — MACHINE",
+      "name": "MACHINE (impresora1 y laminadora): Sidebar con 4 ítems, redirección desde rutas restringidas y aislamiento de etapa en /produccion",
+      "status": "PASSED",
+      "expected": "Solo Dashboard, Ordenes, Operacion en Planta e Historico en Sidebar; redirección a \"/\" en /ordenes/nueva, /ordenes/editar/:id, /hojas-clientes, /stock, /transferencia, /auditoria, /costos; /produccion bloqueado a su etapa.",
+      "actual": "impresora1 y laminadora muestran 4 enlaces, redirigen correctamente a \"/\" desde las 7 rutas restringidas y /produccion fija la etapa a IMPRESION / LAMINACION respectivamente.",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-ui-impresora1-produccion.png"
+    },
+    {
+      "id": "A3-T10",
+      "category": "Matriz UI — MACHINE / VENDEDOR",
+      "name": "Ocultamiento de botones \"Exportar CSV\" / \"Exportar Resultados\" para roles no-ADMIN en /ordenes y /historial",
+      "status": "FAILED",
+      "expected": "Solo ADMIN debe ver botones de exportación que consumen GET /api/orders/export-csv (endpoint solo ADMIN).",
+      "actual": "Tanto impresora1/laminadora como vendedor ven \"Exportar CSV\" en /ordenes y \"Exportar Resultados\" en /historial. Al hacer clic en /ordenes dispara HTTP 403 y alert(\"Error al exportar ordenes\").",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-impresora1-export-btn-visible.png"
+    },
+    {
+      "id": "A3-T11",
+      "category": "Matriz UI — MACHINE / VENDEDOR",
+      "name": "Protección de datos financieros (Costo Insumos) en /historial y GET /api/orders para roles no-ADMIN",
+      "status": "FAILED",
+      "expected": "Roles MACHINE y VENDEDOR (bloqueados en /costos y /orders/stats/costs con 403) no deben recibir precios/costos de insumos ni ver la columna \"Costo Insumos\".",
+      "actual": "GET /api/orders devuelve unitPrice, calculatedCost, calculatedCostArs y supply.price (exposesConsumptionPrices=true verificado en vendedor), y /historial renderiza la columna \"COSTO INSUMOS\" para impresora1, laminadora y vendedor.",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-impresora1-historial-costos.png"
+    },
+    {
+      "id": "A3-T12",
+      "category": "Matriz UI — VENDEDOR",
+      "name": "Sidebar visible y coherente con rutas permitidas para VENDEDOR",
+      "status": "FAILED",
+      "expected": "VENDEDOR debe visualizar enlaces de navegación a las rutas que App.tsx le permite (/, /ordenes, /historial).",
+      "actual": "Sidebar.tsx no incluye VENDEDOR en ningún ítem: el menú lateral queda 100% vacío (0 enlaces), dejando al usuario atrapado en \"/\" sin navegación UI.",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-empty-sidebar.png"
+    },
+    {
+      "id": "A3-T13",
+      "category": "Matriz UI y API — VENDEDOR",
+      "name": "Coherencia de permisos de creación/edición de órdenes para VENDEDOR (App.tsx vs OrderForm.tsx vs orderRoutes.ts vs orderService.ts)",
+      "status": "FAILED",
+      "expected": "Política consistente en todas las capas: o VENDEDOR puede crear/editar órdenes en UI y API, o se lo restringe uniformemente en ProtectedRoute, orderRoutes (403) y OrderForm.",
+      "actual": "Incoherencia en 4 capas: App.tsx permite /ordenes/nueva y /ordenes/editar/:id a VENDEDOR, OrderForm.tsx muestra \"Edicion restringida\", OrdersList.tsx oculta \"Nueva Orden\", orderRoutes.ts habilita POST/PUT a VENDEDOR y orderService.ts lo rechaza con HTTP 400 (\"Solo administracion puede modificar la base de la orden\").",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-nueva-restringida.png"
+    },
+    {
+      "id": "A3-T14",
+      "category": "Matriz UI — VENDEDOR",
+      "name": "Botones de aprobación/checklist/calidad en /ordenes/:id ocultos para VENDEDOR",
+      "status": "FAILED",
+      "expected": "VENDEDOR no debe ver acciones de planta (\"Marcar aprobada\", \"Editar checklist\", \"Cargar calidad\") en el detalle de la orden.",
+      "actual": "OrderDetail.tsx renderiza \"Marcar aprobada\", \"Editar checklist\" y \"Cargar calidad\" en las 4 etapas para VENDEDOR.",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-detail-controls.png"
+    },
+    {
+      "id": "A3-T15",
+      "category": "Matriz UI — ENCARGADO_PLANTA",
+      "name": "ENCARGADO_PLANTA restringido exclusivamente a /hojas-clientes en Sidebar y redirecciones",
+      "status": "PASSED",
+      "expected": "Sidebar con solo \"Hojas de clientes\"; acceso directo a \"/\" y a las otras 10 rutas redirige a \"/hojas-clientes\" sin errores API.",
+      "actual": "1 enlace en Sidebar; 11/11 rutas no permitidas redirigieron a \"/hojas-clientes\" y \"/hojas-clientes\" cargó sin errores API.",
+      "evidence": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-ui-encargado-hojas-clientes.png"
+    },
+    {
+      "id": "A3-T16",
+      "category": "Autorización API — MACHINE",
+      "name": "MACHINE bloqueado (403) en endpoints administrativos (POST/PUT/DELETE orders, reopen, costs, audit, stock config/price, exports, import, client-sheets)",
+      "status": "PASSED",
+      "expected": "HTTP 403 en todos los endpoints exclusivos de ADMIN o ENCARGADO_PLANTA.",
+      "actual": "impresora1 y laminadora recibieron HTTP 403 en POST/PUT/DELETE /orders, /reopen, /stats/costs, /export-csv, /export-alegon/*, /audit, /audit/export, DELETE /audit, /stock/config, /stock/price, /exchange-rate PUT, /export/*, /import/upload, /client-sheets* y PUT /clients/:id/technical-sheet.",
+      "evidence": "a3-api-results.json roleMatrixApi.impresora1 / laminadora"
+    },
+    {
+      "id": "A3-T17",
+      "category": "Autorización API — MACHINE",
+      "name": "MACHINE bloqueado al intentar iniciar/crear etapa de OTRA máquina (impresora1 -> LAMINACION) y conflicto entre impresora2 vs impresora1",
+      "status": "PASSED",
+      "expected": "Rechazo al intentar stage-action o createProcess de LAMINACION desde IMP1; HTTP 409 cuando IMP2 intenta iniciar IMPRESION ya en curso en IMP1.",
+      "actual": "imp1->LAMINACION stage-action y createProcess rechazados con mensaje \"Acceso denegado: maquina Impresora 1 (IMPRESION) no esta autorizada para la etapa LAMINACION\" (con observación menor: devuelve 400 en vez de 403); imp1->IMPRESION START devolvió 200; imp2->IMPRESION START devolvió 409 Conflicto.",
+      "evidence": "a3-api-results.json deepChecks.imp1StartLam / imp2StartImpConflict"
+    },
+    {
+      "id": "A3-T18",
+      "category": "Autorización API — MACHINE",
+      "name": "Aislamiento por etapa y por orden en endpoints secundarios para MACHINE (checklists, quality-controls, GET /orders/:id)",
+      "status": "FAILED",
+      "expected": "impresora1 (IMPRESION) no debe poder guardar checklists ni controles de calidad de LAMINACION; impresora2 (no asignada a orden 2) no debe poder acceder a GET /orders/2.",
+      "actual": "impresora1 pudo crear checklist de LAMINACION (HTTP 201, id=3) y quality-control de LAMINACION (HTTP 201, id=1). Además, impresora2 no ve orden 2 en GET /orders (inList=false) pero obtiene HTTP 200 en GET /orders/2 (IDOR).",
+      "evidence": "a3-api-results.json deepChecks.imp1ChecklistLam / imp1QcLam / imp2OrderIsolation"
+    },
+    {
+      "id": "A3-T19",
+      "category": "Autorización API — VENDEDOR",
+      "name": "VENDEDOR bloqueado en endpoints de producción en planta (stage-action, processes, finalize, quality-controls, checklists, time-logs, consumptions)",
+      "status": "FAILED",
+      "expected": "VENDEDOR debe ser rechazado (403) en TODOS los endpoints de ejecución en planta.",
+      "actual": "stage-action, processes, finalize y quality-controls lo rechazan (con HTTP 400), PERO POST /orders/2/consumptions devuelve HTTP 200 (\"Consumos registrados y stock actualizado\"), POST /orders/2/checklists devuelve HTTP 201 (id=4) y POST /orders/2/time-logs devuelve HTTP 201 (id=2).",
+      "evidence": "a3-api-results.json deepChecks.vendConsumptions / vendChecklist / vendTimeLog"
+    },
+    {
+      "id": "A3-T20",
+      "category": "Autorización API — VENDEDOR",
+      "name": "VENDEDOR bloqueado (403) en endpoints exclusivos de ADMIN y ENCARGADO_PLANTA (/delete, /reopen, /audit, /stock/config, /stock/price, /client-sheets, /export, /import)",
+      "status": "PASSED",
+      "expected": "HTTP 403 en todos los endpoints administrativos y de hojas de clientes.",
+      "actual": "100% rechazados con HTTP 403 (excepto PATCH /orders/:id/status y POST /orders/:id/final-inspections que rechazan con HTTP 400 en servicio).",
+      "evidence": "a3-api-results.json roleMatrixApi.vendedor"
+    },
+    {
+      "id": "A3-T21",
+      "category": "Autorización API — ENCARGADO_PLANTA",
+      "name": "ENCARGADO_PLANTA: acceso permitido a /client-sheets y /audit filtrado SOLO a ClientSheet/ClientSheetBody; bloqueado (403) en /orders, /stock, /audit/export, DELETE /audit, /export, /import",
+      "status": "PASSED",
+      "expected": "HTTP 200 en /client-sheets*, /clients, /audit (solo entidades ClientSheet/ClientSheetBody); HTTP 403 en /orders*, /products, /machines, /operators, /supplies, /stock/*, /audit/export, DELETE /audit, /export/*, /import/upload.",
+      "actual": "Cumplimiento exacto: /audit devolvió 1 registro con entidades [\"ClientSheet\"] vs 222 registros / 22 entidades para ADMIN; 200 en /client-sheets*, /clients; 403 en todos los demás endpoints restringidos.",
+      "evidence": "a3-api-results.json roleMatrixApi[\"encargado.planta\"] & deepChecks.encAuditScope"
+    },
+    {
+      "id": "A3-T22",
+      "category": "Autorización API — Códigos HTTP",
+      "name": "Uso correcto de código HTTP 403 Forbidden (en lugar de 400 Bad Request) para rechazos de autorización en orderService",
+      "status": "FAILED",
+      "expected": "Todo rechazo por falta de permisos de rol o máquina debe retornar HTTP 403.",
+      "actual": "orderController devuelve HTTP 400 cuando ensureAdmin, ensureProductionActor o validateMachineStageAuthorization lanzan Error sin status/statusCode (afecta POST/PUT /orders, PATCH /status, POST /final-inspections, /stage-action, /processes, /finalize, /quality-controls).",
+      "evidence": "a3-api-results.json roleMatrixApi & deepChecks"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A3-F01",
+      "type": "CONFIRMED_BUG",
+      "severity": "CRITICO",
+      "title": "Bypass de autorización: VENDEDOR puede registrar consumos (descontando stock), checklists y tiempos de proceso en planta",
+      "affectedFiles": [
+        "backend/src/routes/orderRoutes.ts (lines 9, 27, 31, 38)",
+        "backend/src/controllers/orderController.ts (lines 181, 224, 257)",
+        "backend/src/services/orderService.ts (lines 2365, 2477, 2598)"
+      ],
+      "endpoints": [
+        "POST /api/orders/:id/consumptions",
+        "POST /api/orders/:orderId/checklists",
+        "POST /api/orders/:orderId/time-logs"
+      ],
+      "stepsToReproduce": [
+        "Autenticarse como usuario vendedor (rol VENDEDOR) en POST /api/auth/login.",
+        "Ejecutar POST /api/orders/2/consumptions con Bearer token de vendedor y payload {\"type\":\"PRINTING\",\"consumptions\":[]}.",
+        "Ejecutar POST /api/orders/2/checklists con {\"stage\":\"IMPRESION\",\"items\":[{\"time\":\"Control\",\"controlName\":\"Texto\",\"checked\":true,\"value\":\"Vendedor bypass test\"}]}.",
+        "Ejecutar POST /api/orders/2/time-logs con {\"stage\":\"IMPRESION\",\"description\":\"Vendedor time-log bypass test\",\"date\":\"2026-11-18\",\"startTime\":\"08:00\",\"endTime\":\"08:15\"}."
+      ],
+      "expectedResult": "HTTP 403 Forbidden en los tres endpoints; solo ADMIN y MACHINE deben poder registrar consumos, checklists o tiempos de planta.",
+      "actualResult": "POST /consumptions devolvió HTTP 200 (\"Consumos registrados y stock actualizado\"), POST /checklists devolvió HTTP 201 (id=4) y POST /time-logs devolvió HTTP 201 (id=2). Un vendedor puede descontar inventario real (CurrentStock) y alterar metros/checklists/tiempos de planta.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-detail-controls.png"
+    },
+    {
+      "id": "A3-F02",
+      "type": "CONFIRMED_BUG",
+      "severity": "ALTO",
+      "title": "Aislamiento roto para rol MACHINE: impresora1 escribe checklists y controles de calidad de LAMINACION, e impresora2 lee por ID órdenes no asignadas (IDOR)",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts (lines 636-731, 2365-2453)",
+        "backend/src/controllers/orderController.ts (lines 39-47, 181-212)"
+      ],
+      "endpoints": [
+        "POST /api/orders/:orderId/checklists",
+        "POST /api/orders/:orderId/quality-controls",
+        "GET /api/orders/:id"
+      ],
+      "stepsToReproduce": [
+        "Crear orden QA-A3-305754 (id=2) asignada únicamente a máquinas IMP1 y LAM1.",
+        "Con Bearer token de impresora1 (máquina IMP1 / tipo IMPRESION), enviar POST /api/orders/2/checklists con stage=\"LAMINACION\" y POST /api/orders/2/quality-controls con stage=\"LAMINACION\".",
+        "Con Bearer token de impresora2 (IMP2, no asignada a orden 2), consultar GET /api/orders (no aparece) y luego GET /api/orders/2."
+      ],
+      "expectedResult": "impresora1 debe ser rechazada (403) al intentar escribir checklists o controles de calidad en etapa LAMINACION; impresora2 debe recibir 403 en GET /api/orders/2 al no estar asignada.",
+      "actualResult": "impresora1 creó checklist de LAMINACION (HTTP 201, id=3) y quality-control de LAMINACION (HTTP 201, id=1). impresora2 obtuvo HTTP 200 con toda la orden QA-A3-305754 en GET /api/orders/2 pese a estar filtrada en GET /api/orders.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-detail-controls.png"
+    },
+    {
+      "id": "A3-F03",
+      "type": "CONFIRMED_BUG",
+      "severity": "ALTO",
+      "title": "Sidebar completamente vacío (0 ítems) para el rol VENDEDOR",
+      "affectedFiles": [
+        "frontend/src/components/Sidebar.tsx (lines 16-27)",
+        "frontend/src/App.tsx (lines 33-124)"
+      ],
+      "endpoints": [],
+      "stepsToReproduce": [
+        "Iniciar sesión en http://localhost:5173 con usuario vendedor / qa123456.",
+        "Observar la barra de navegación lateral izquierda."
+      ],
+      "expectedResult": "El Sidebar debe mostrar los enlaces correspondientes a las rutas habilitadas para VENDEDOR (Dashboard, Ordenes de Produccion, Historico de Ordenes).",
+      "actualResult": "Sidebar.tsx no incluye \"VENDEDOR\" en ningún objeto de menuItems. El menú lateral renderiza 0 enlaces y el vendedor no puede navegar por la aplicación desde la interfaz.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-empty-sidebar.png"
+    },
+    {
+      "id": "A3-F04",
+      "type": "CONFIRMED_BUG",
+      "severity": "ALTO",
+      "title": "Incoherencia crítica en permisos de VENDEDOR para crear/editar órdenes entre App.tsx, OrderForm.tsx, OrdersList.tsx, orderRoutes.ts y orderService.ts",
+      "affectedFiles": [
+        "frontend/src/App.tsx (lines 62-76)",
+        "frontend/src/pages/OrderForm.tsx (line 420)",
+        "frontend/src/pages/OrdersList.tsx (line 148)",
+        "backend/src/routes/orderRoutes.ts (lines 12, 14)",
+        "backend/src/services/orderService.ts (lines 359, 2103)",
+        "backend/src/index.ts (line 68)"
+      ],
+      "endpoints": [
+        "POST /api/orders",
+        "PUT /api/orders/:id",
+        "PUT /api/clients/:id/technical-sheet"
+      ],
+      "stepsToReproduce": [
+        "Iniciar sesión como vendedor.",
+        "Navegar por URL directa a /ordenes/nueva y /ordenes/editar/2.",
+        "Ejecutar POST /api/orders y PUT /api/orders/2 con Bearer token de vendedor."
+      ],
+      "expectedResult": "Criterio único y coherente en todas las capas: o VENDEDOR puede crear y editar órdenes (en UI y backend), o se deniega en ProtectedRoute, orderRoutes (403) y ficha técnica.",
+      "actualResult": "App.tsx y orderRoutes.ts autorizan VENDEDOR, pero OrderForm.tsx muestra una pantalla sin salida \"Edicion restringida\", OrdersList.tsx oculta el botón \"Nueva Orden\", y orderService.ts rechaza POST y PUT con HTTP 400 (\"Solo administracion puede modificar la base de la orden\"). Además PUT /clients/:id/technical-sheet sigue habilitado para VENDEDOR en backend.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-nueva-restringida.png"
+    },
+    {
+      "id": "A3-F05",
+      "type": "CONFIRMED_BUG",
+      "severity": "ALTO",
+      "title": "Login fallido (401 por contraseña incorrecta o usuario inactivo) recarga toda la página y elimina el mensaje de error",
+      "affectedFiles": [
+        "frontend/src/services/api.ts (lines 30-40)",
+        "frontend/src/pages/LoginPage.tsx (lines 18-25)"
+      ],
+      "endpoints": [
+        "POST /api/auth/login"
+      ],
+      "stepsToReproduce": [
+        "Abrir http://localhost:5173 sin sesión activa.",
+        "Ingresar admin / wrongpassword (o inactivo / qa123456) y pulsar \"ENTRAR AL SISTEMA\"."
+      ],
+      "expectedResult": "El formulario permanece montado y muestra el banner rojo con \"Credenciales inválidas\".",
+      "actualResult": "El interceptor de respuesta Axios en api.ts intercepta el 401, evalúa window.location.pathname !== \"/login\" (siempre true porque LoginPage corre en \"/\") y ejecuta window.location.href = \"/\", recargando la página, limpiando los campos y borrando el error (confirmado: frameNavigationsAfterSubmit=1, hasErrorBannerVisible=false).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-login-invalid-password.png"
+    },
+    {
+      "id": "A3-F06",
+      "type": "CONFIRMED_BUG",
+      "severity": "MEDIO",
+      "title": "Fuga de datos financieros (Costo Insumos y precios unitarios) a roles MACHINE y VENDEDOR en GET /api/orders y /historial",
+      "affectedFiles": [
+        "frontend/src/pages/OrderHistory.tsx (lines 237, 244-249, 267)",
+        "backend/src/services/orderService.ts (getAllOrders)"
+      ],
+      "endpoints": [
+        "GET /api/orders"
+      ],
+      "stepsToReproduce": [
+        "Iniciar sesión como impresora1 (MACHINE) o vendedor (VENDEDOR).",
+        "Verificar que GET /api/orders/stats/costs devuelve 403 y /costos redirige a \"/\".",
+        "Navegar a /historial y consultar GET /api/orders."
+      ],
+      "expectedResult": "Los precios de insumos y costos calculados (unitPrice, calculatedCost, calculatedCostArs, supply.price) deben ocultarse en API y UI para roles no-ADMIN.",
+      "actualResult": "GET /api/orders expone los costos de consumo y precios de insumos (exposesConsumptionPrices=true verificado en vendedor) y /historial muestra la columna \"COSTO INSUMOS\" a MACHINE y VENDEDOR.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-impresora1-historial-costos.png"
+    },
+    {
+      "id": "A3-F07",
+      "type": "CONFIRMED_BUG",
+      "severity": "MEDIO",
+      "title": "Botones \"Exportar CSV\" y \"Exportar Resultados\" visibles para MACHINE y VENDEDOR en /ordenes y /historial pese a requerir ADMIN (403)",
+      "affectedFiles": [
+        "frontend/src/pages/OrdersList.tsx (lines 55-71, 132-147)",
+        "frontend/src/pages/OrderHistory.tsx (lines 40-53, 119-126)"
+      ],
+      "endpoints": [
+        "GET /api/orders/export-csv"
+      ],
+      "stepsToReproduce": [
+        "Iniciar sesión como impresora1 o vendedor.",
+        "Ir a /ordenes y hacer clic en \"Exportar CSV\".",
+        "Ir a /historial y verificar el botón \"Exportar Resultados\"."
+      ],
+      "expectedResult": "Los botones de exportación CSV deben renderizarse únicamente cuando user.role === \"ADMIN\".",
+      "actualResult": "El botón aparece habilitado para MACHINE y VENDEDOR; al presionarlo dispara GET /api/orders/export-csv -> HTTP 403 y muestra alert(\"Error al exportar ordenes\").",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-impresora1-export-btn-visible.png"
+    },
+    {
+      "id": "A3-F08",
+      "type": "CONFIRMED_BUG",
+      "severity": "MEDIO",
+      "title": "OrderDetail.tsx expone acciones de aprobación, checklist y control de calidad a VENDEDOR",
+      "affectedFiles": [
+        "frontend/src/pages/OrderDetail.tsx"
+      ],
+      "endpoints": [
+        "PUT /api/orders/:id",
+        "POST /api/orders/:orderId/checklists",
+        "POST /api/orders/:orderId/quality-controls"
+      ],
+      "stepsToReproduce": [
+        "Iniciar sesión como vendedor.",
+        "Navegar directamente a /ordenes/2 y desplazarse a la sección \"APROBACIONES Y CONTROL\"."
+      ],
+      "expectedResult": "Para VENDEDOR la vista de detalle debe ser de solo lectura sin botones de aprobación ni carga técnica de planta.",
+      "actualResult": "Se muestran los botones \"Marcar aprobada\", \"Editar checklist\" y \"Cargar calidad\" para las 4 etapas (Impresion, Laminacion, Refilado, Confeccion).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a3-bug-vendedor-detail-controls.png"
+    },
+    {
+      "id": "A3-F09",
+      "type": "CONFIRMED_BUG",
+      "severity": "BAJO",
+      "title": "Rechazos de autorización en orderService devuelven HTTP 400 en vez de 403; riesgo latente en normalizeRole() con cadena \"PLANTA\"",
+      "affectedFiles": [
+        "backend/src/controllers/orderController.ts (lines 15, 24, 54, 64, 93, 168, 210, 253)",
+        "backend/src/services/orderService.ts (lines 189-224, 1075-1098)"
+      ],
+      "endpoints": [
+        "POST /api/orders",
+        "PUT /api/orders/:id",
+        "PATCH /api/orders/:id/status",
+        "POST /api/orders/:id/final-inspections",
+        "POST /api/orders/:id/stage-action",
+        "POST /api/orders/processes",
+        "POST /api/orders/:id/finalize",
+        "POST /api/orders/:id/quality-controls"
+      ],
+      "stepsToReproduce": [
+        "Enviar POST /api/orders/2/stage-action (LAMINACION) con token de impresora1, o PATCH /api/orders/2/status con token de impresora1/vendedor, o POST /api/orders con token de vendedor."
+      ],
+      "expectedResult": "HTTP 403 Forbidden para cualquier denegación por rol/permiso.",
+      "actualResult": "Todos devuelven HTTP 400 Bad Request porque los errores lanzados en orderService.ts no definen status=403 ni son validados en middleware requireRoles. Adicionalmente (observación estática), normalizeRole() clasifica cualquier rol que contenga \"PLANTA\" (como ENCARGADO_PLANTA) como \"MACHINE\", lo cual hoy solo queda mitigado por requireRoles en orderRoutes.ts.",
+      "screenshot": null
+    }
+  ]
+}

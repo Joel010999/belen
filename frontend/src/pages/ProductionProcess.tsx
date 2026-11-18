@@ -24,13 +24,15 @@ import {
   Sliders,
   ChevronRight,
   Info,
-  FileText
+  FileText,
+  RotateCcw
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { FormSection } from '../components/FormSection';
 import { OrderConsumptions } from '../components/OrderConsumptions';
 import { DateInputAR } from '../components/DateInputAR';
 import { TimeInput24h } from '../components/TimeInput24h';
+import { ReopenOrderModal } from '../components/ReopenOrderModal';
 import { useAuth } from '../hooks/useAuth';
 import {
   formatDateOnlyAR,
@@ -211,7 +213,7 @@ export const ProductionProcess: React.FC = () => {
   // Confirmation modals
   const [confirmModal, setConfirmModal] = useState<{
     open: boolean;
-    type: 'FINISH_STAGE' | 'FINISH_PRODUCT' | 'REOPEN_PRODUCT' | null;
+    type: 'FINISH_STAGE' | 'FINISH_PRODUCT' | null;
     title: string;
     description: string;
   }>({
@@ -220,6 +222,8 @@ export const ProductionProcess: React.FC = () => {
     title: '',
     description: ''
   });
+  const [showReopenModal, setShowReopenModal] = useState(false);
+  const [reopenError, setReopenError] = useState<string | null>(null);
 
   // Operational stage form data
   const [stageData, setStageData] = useState(createInitialStageData());
@@ -739,24 +743,27 @@ export const ProductionProcess: React.FC = () => {
     }
   };
 
-  // Reopen finished order
-  const handleReopenProductFinished = async () => {
+  // Reopen finished order (Admin only, requires mandatory reason)
+  const handleReopenProductFinished = async (reason: string) => {
     if (!selectedOrderId) return;
     setStageActionInFlight('REOPEN');
     setError(null);
+    setReopenError(null);
     setProcessSuccess(null);
 
     try {
-      await api.post(`/orders/${selectedOrderId}/reopen`);
+      await api.post(`/orders/${selectedOrderId}/reopen`, { reason });
       await fetchSelectedOrder(selectedOrderId);
       await fetchOrders();
-      setProcessSuccess('La orden volvió a estado En Proceso y se revirtió el ingreso de stock.');
+      setShowReopenModal(false);
+      setProcessSuccess('Orden reabierta correctamente. Ya se encuentra habilitada para continuar cargando información.');
     } catch (err: any) {
       console.error(err);
-      setError(err.response?.data?.error || 'No se pudo volver la orden a en proceso.');
+      const msg = err.response?.data?.error || 'No se pudo reabrir la orden.';
+      setReopenError(msg);
+      setError(msg);
     } finally {
       setStageActionInFlight(null);
-      setConfirmModal({ open: false, type: null, title: '', description: '' });
     }
   };
 
@@ -885,6 +892,30 @@ export const ProductionProcess: React.FC = () => {
               notes: out.notes || undefined
             }))
             .filter((out) => out.bagQty > 0 || out.productName)
+        };
+      }
+
+      // Ensure explicit specificData contract for backward and forward compatibility
+      if (activeStage === 'IMPRESION') {
+        payload.specificData = {
+          ...(payload.printingData || {}),
+          metricEntries: payload.metricEntries || [],
+          materialLots: payload.materialLots || []
+        };
+      } else if (activeStage === 'LAMINACION') {
+        payload.specificData = {
+          ...(payload.laminationData || {}),
+          metricEntries: payload.metricEntries || [],
+          materialLots: payload.materialLots || []
+        };
+      } else if (activeStage === 'REFILADO') {
+        payload.specificData = {
+          ...(payload.refiladoData || {}),
+          scrapEntries: payload.scrapEntries || []
+        };
+      } else if (activeStage === 'CONFECCION') {
+        payload.specificData = {
+          ...(payload.confeccionData || {})
         };
       }
 
@@ -1681,16 +1712,14 @@ export const ProductionProcess: React.FC = () => {
                       <span>Producto Terminado</span>
                     </button>
 
-                    {/* REOPEN if finished */}
-                    {selectedOrder.status === 'Finalizadas' && (
+                    {/* REOPEN if finished (Admin only) */}
+                    {user?.role === 'ADMIN' && selectedOrder.status === 'Finalizadas' && (
                       <button
                         type="button"
-                        onClick={() => setConfirmModal({
-                          open: true,
-                          type: 'REOPEN_PRODUCT',
-                          title: 'Reabrir Orden Finalizada',
-                          description: `¿Volver la orden #${selectedOrder.orderNumber} a En Proceso? Esto revertirá el stock de producto terminado ingresado.`
-                        })}
+                        onClick={() => {
+                          setReopenError(null);
+                          setShowReopenModal(true);
+                        }}
                         disabled={Boolean(stageActionInFlight)}
                         className="btn"
                         style={{
@@ -1701,13 +1730,13 @@ export const ProductionProcess: React.FC = () => {
                           fontSize: '0.95rem',
                           fontWeight: 800,
                           minHeight: '52px',
-                          border: '1px solid var(--primary)',
-                          color: 'var(--primary)',
-                          background: 'rgba(37, 99, 235, 0.1)'
+                          border: '1px solid #f59e0b',
+                          color: '#fbbf24',
+                          background: 'rgba(245, 158, 11, 0.14)'
                         }}
                       >
-                        <Play size={18} />
-                        <span>Volver a En Proceso</span>
+                        <RotateCcw size={18} />
+                        <span>Reabrir orden</span>
                       </button>
                     )}
                   </div>
@@ -2568,7 +2597,7 @@ export const ProductionProcess: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleSaveTimeLog}
-                        disabled={savingTimeLog || !timeLogData.startTime || !timeLogData.endTime}
+                        disabled={savingTimeLog || !timeLogData.startTime || !timeLogData.endTime || selectedOrder.status === 'Finalizadas' || selectedOrder.status === 'Entregadas'}
                         className="btn btn-primary"
                         style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1.4rem' }}
                       >
@@ -2852,8 +2881,6 @@ export const ProductionProcess: React.FC = () => {
                     handleStageAction('FINISH');
                   } else if (confirmModal.type === 'FINISH_PRODUCT') {
                     handleMarkProductFinished();
-                  } else if (confirmModal.type === 'REOPEN_PRODUCT') {
-                    handleReopenProductFinished();
                   }
                 }}
                 disabled={Boolean(stageActionInFlight)}
@@ -2874,6 +2901,18 @@ export const ProductionProcess: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ReopenOrderModal
+        open={showReopenModal}
+        orderNumber={selectedOrder?.orderNumber || ''}
+        loading={stageActionInFlight === 'REOPEN'}
+        error={reopenError}
+        onCancel={() => {
+          setShowReopenModal(false);
+          setReopenError(null);
+        }}
+        onConfirm={handleReopenProductFinished}
+      />
     </div>
   );
 };

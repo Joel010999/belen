@@ -1,13 +1,16 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
-dotenv.config({ path: path.resolve(__dirname, '../../.env.local') });
-dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
-dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env.local'), override: true });
+dotenv.config({ path: path.resolve(process.cwd(), '.env.local'), override: true });
+dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env.local'), override: true });
+dotenv.config({ path: path.resolve(__dirname, '../.env.local'), override: true });
+dotenv.config({ path: path.resolve(__dirname, '../../backend/.env.local'), override: true });
 dotenv.config();
 
 import { PrismaClient } from '@prisma/client';
 import { pickAvailableBadgeColor } from '../utils/userColorUtils';
+import { sanitizeAuditDetails } from '../utils/sanitizeUtils';
 
 function getSilcarDatabaseUrl(rawUrl: string): string {
   if (!rawUrl) return '';
@@ -78,7 +81,7 @@ const prisma = basePrisma.$extends({
                data: {
                  action: operation.toUpperCase(),
                  entity: model || 'Unknown',
-                 details: JSON.stringify(args),
+                 details: JSON.stringify(sanitizeAuditDetails(args)),
                  userId: extractedUserId
                }
              });

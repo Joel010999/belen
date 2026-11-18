@@ -76,6 +76,7 @@ export const AuditLogs: React.FC = () => {
       case 'CREATE': return '#10b981';
       case 'UPDATE': return '#3b82f6';
       case 'DELETE': return '#ef4444';
+      case 'REOPEN': return '#f59e0b';
       default: return '#8b5cf6';
     }
   };

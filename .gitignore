@@ -38,6 +38,7 @@ Desktop.ini
 
 # Scratch and temporary scripts
 scratch/
+backend/uploads/
 Monica_src/
 *.txt
 *.ps1

@@ -1,0 +1,157 @@
+{
+  "totalTests": 30,
+  "passedTests": 30,
+  "failedTests": 0,
+  "results": [
+    {
+      "name": "Vendedor no puede registrar consumos",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Vendedor no puede registrar checklists",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Vendedor no puede registrar tiempos",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Vendedor no puede registrar avances de etapa",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Vendedor no puede iniciar/pausar/completar etapas",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Máquina 2 no puede leer orden no asignada #QA-REPRO-NEG-1795032987439",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Impresora 1 no puede cargar checklist de LAMINACION",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Impresora 1 no puede cargar control de calidad de LAMINACION",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Impresora 1 no puede cargar tiempos de LAMINACION",
+      "status": "PASS",
+      "details": "status: 403"
+    },
+    {
+      "name": "Impresora 1 puede registrar checklist de su etapa (IMPRESION) en orden asignada #QA-REPRO-NEG-1795032987439",
+      "status": "PASS",
+      "details": "status: 201"
+    },
+    {
+      "name": "GET /api/audit no contiene passwordHash ni hashes scrypt",
+      "status": "PASS",
+      "details": "expuestos: 0"
+    },
+    {
+      "name": "GET /api/audit/export CSV no contiene hashes scrypt",
+      "status": "PASS",
+      "details": "contiene scrypt: false"
+    },
+    {
+      "name": "POST /orders rechaza plannedQty negativo (-100)",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "POST /orders rechaza plannedQty cero",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "PUT /stock/config rechaza minStock negativo (-50)",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "PUT /stock/config rechaza supplyId inexistente con 404",
+      "status": "PASS",
+      "details": "status: 404"
+    },
+    {
+      "name": "PUT /stock/price rechaza precio negativo (-15)",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "PUT /orders/:id bloquea edición de orden finalizada",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "POST /checklists bloquea carga en orden finalizada",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "POST /quality-controls bloquea carga en orden finalizada",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "POST /time-logs bloquea carga en orden finalizada",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "POST /consumptions bloquea carga en orden finalizada",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "POST /orders/processes guarda exitosamente",
+      "status": "PASS",
+      "details": "status: 201"
+    },
+    {
+      "name": "Métricas operativas guardadas en ProductionMetricEntry",
+      "status": "PASS",
+      "details": "entradas: 1"
+    },
+    {
+      "name": "Datos específicos de etapa guardados en ProcessPrinting",
+      "status": "PASS",
+      "details": "metros: 777"
+    },
+    {
+      "name": "Row locks concurrentes en silcar_qa_audit ejecutan sin error SQL",
+      "status": "PASS",
+      "details": "c1: 200, c2: 200"
+    },
+    {
+      "name": "CSV vacío rechazado con 400 y stock no borrado",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "CSV con stock negativo rechazado con 400",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "userId inválido manejado sin UnhandledPromiseRejection",
+      "status": "PASS",
+      "details": "status: 400"
+    },
+    {
+      "name": "CSV válido importado atómicamente",
+      "status": "PASS",
+      "details": "status: 200"
+    }
+  ]
+}

@@ -1,0 +1,387 @@
+{
+  "agent": "Agente 5 - UX/UI y Responsive",
+  "executedAt": "2026-11-18T16:35:00Z",
+  "environment": {
+    "frontendUrl": "http://localhost:5173",
+    "backendUrl": "http://localhost:3001/api",
+    "browser": "Playwright Chromium (channel: chrome, headless: true)",
+    "locale": "en-US",
+    "timezoneId": "America/Argentina/Buenos_Aires",
+    "viewports": [
+      { "name": "desktop", "width": 1440, "height": 900 },
+      { "name": "tablet", "width": 768, "height": 1024 },
+      { "name": "mobile", "width": 375, "height": 812 }
+    ]
+  },
+  "modules": [
+    "Login (/)",
+    "Layout Global (Header, Sidebar, Drawer Móvil, Badge de Usuario)",
+    "Dashboard (/)",
+    "Órdenes de Producción (/ordenes)",
+    "Nueva Orden (/ordenes/nueva)",
+    "Detalle de Orden (/ordenes/1)",
+    "Operación en Planta (/produccion + 4 pestañas + popovers DateInputAR y TimeInput24h)",
+    "Histórico de Órdenes (/historial)",
+    "Stock Operativo (/stock)",
+    "Importación / Exportación (/transferencia)",
+    "Auditoría del Sistema (/auditoria)",
+    "Rentabilidad y Costos (/costos)",
+    "Hojas de Clientes (/hojas-clientes + ClientSheetModal + ClientSheetPrintView)"
+  ],
+  "testedFeatures": [
+    "Renderizado y layout responsive de las 12 pantallas en 1440x900, 768x1024 y 375x812",
+    "Monitoreo de console.error, pageerror y requests HTTP 4xx/5xx en todas las rutas",
+    "Detección de desbordamiento horizontal de documento y recorte silencioso por main { overflow-x: hidden }",
+    "Verificación de menú móvil/tablet (apertura, overlay y cierre del drawer)",
+    "Verificación interactiva del ícono <Bell> en header global",
+    "Contraste WCAG 2.1 real del badge identificador de usuario en header para admin, laminadora y encargado.planta",
+    "Verificación de fuga de formatos US (MM/DD/YYYY, AM/PM, separadores numéricos) bajo locale en-US",
+    "Verificación de mojibake y errores de codificación/acentuación en textos y <option>",
+    "Flujo interactivo de Nueva Orden: Secuencia de Colores, Productos de la Orden y popover DateInputAR",
+    "Flujo interactivo de Operación en Planta: bandeja, selección de QA-BASE-001, 4 pestañas operativas y popovers DateInputAR y TimeInput24h (incluyendo selección 14:30)",
+    "Filtro de estado y selector DateInputAR en Histórico de Órdenes",
+    "Modal de creación/edición (ClientSheetModal) y vista de impresión (ClientSheetPrintView) en Hojas de Clientes"
+  ],
+  "untestedFeatures": [
+    "Impresión física / generación real de diálogo nativo window.print() (se auditó la vista previa DOM ClientSheetPrintView en los 3 viewports; el diálogo nativo del SO no es automatizable en headless).",
+    "Navegación autenticada como rol VENDEDOR (no fue provisto entre las credenciales de la misión; solo se auditaron admin, laminadora y encargado.planta)."
+  ],
+  "summary": {
+    "total": 46,
+    "passed": 34,
+    "failed": 12
+  },
+  "viewportMatrix": {
+    "login": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Card centrada 400px sin errores." },
+      "tablet": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Card centrada 400px sin errores." },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Card toca bordes izquierdo y derecho (x=0, w=375) sin margen/padding lateral (A5-11).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-login-mobile.png" }
+    },
+    "dashboard": {
+      "desktop": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Fuga de separador numérico US (2,608 kg / 3,604 kg / 1,250 m) por .toLocaleString() sin es-AR (A5-09).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-dashboard-desktop.png" },
+      "tablet": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Fuga de separador numérico US (A5-09).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-dashboard-tablet.png" },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": true, "consoleErrors": 0, "failedRequests": 0, "notes": "Tabla Ordenes Recientes desborda main (405px > 375px) y recorta columna Estado Operativo sin scroll horizontal (A5-05) + formato numérico US (A5-09).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-dashboard-mobile-table.png" }
+    },
+    "ordenes": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Tabla y filtros correctos; fechas DD/MM/AAAA.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-ordenes-desktop.png" },
+      "tablet": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Modo tarjetas responsive correcto con data-label.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-ordenes-tablet.png" },
+      "mobile": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Tarjetas legibles, sin desbordamiento ni solapamientos.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-ordenes-mobile.png" }
+    },
+    "nueva-orden": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Productos, Secuencia de Colores y DateInputAR (18/11/2026) funcionan sin desbordamiento.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-nueva-orden-datepopover-desktop.png" },
+      "tablet": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Productos, Secuencia de Colores y DateInputAR sin desbordamiento.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-nueva-orden-datepopover-tablet.png" },
+      "mobile": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Secuencia de Colores en tarjetas, Productos y DateInputAR dentro del viewport (x=52, w=272).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-nueva-orden-colores-mobile.png" }
+    },
+    "detalle-orden": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Todos los bloques y botones visibles; fechas DD/MM/AAAA.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-detalle-orden-desktop.png" },
+      "tablet": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Botones de acción y fichas visibles sin recorte.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-detalle-orden-tablet.png" },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": true, "consoleErrors": 0, "failedRequests": 0, "notes": "Botón primario EDITAR ORDEN queda 100% recortado fuera de pantalla (left=389..541 > 375px) por falta de flex-wrap (A5-01).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-detalle-orden-mobile-top.png" }
+    },
+    "produccion": {
+      "desktop": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Las 4 pestañas y popovers DateInputAR/TimeInput24h pasan sin recorte ni AM/PM; pero hay inconsistencia de contadores en bandeja (12 órdenes vs Todas (10)) (A5-08) y unidad duplicada '1500 m Metros' (A5-12).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-produccion-times-timepopover-0-desktop.png" },
+      "tablet": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "4 pestañas y popovers OK; misma inconsistencia de contadores en bandeja (A5-08).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-produccion-times-timepopover-0-tablet.png" },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "4 pestañas y popovers OK (sin recorte ni AM/PM); bandeja muestra '12 órdenes' vs 'Todas (10)' (A5-08) y unidad duplicada '1500 m Metros' (A5-12).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-produccion-mobile.png" }
+    },
+    "historial": {
+      "desktop": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Mojibake en <option value='Ã“rdenes por realizar'> rompe el filtro devolviendo 0 resultados cuando existen órdenes en ese estado (A5-03). DateInputAR OK.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-historial-filtro-roto-desktop.png" },
+      "tablet": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Mismo bug de filtro mojibake (A5-03). Layout tarjetas y DateInputAR OK.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-historial-tablet.png" },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Mismo bug de filtro mojibake (A5-03). Layout tarjetas y DateInputAR OK.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-historial-mobile.png" }
+    },
+    "stock": {
+      "desktop": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Fuga de formato numérico US (2,496 Metros) por .toLocaleString() sin locale es-AR (A5-09). Layout OK.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-stock-desktop.png" },
+      "tablet": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Fuga de formato numérico US (A5-09). Layout tarjetas OK.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-stock-tablet.png" },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Fuga de formato numérico US (2,496 Metros) (A5-09). Tarjetas responsive limpias.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-stock-mobile.png" }
+    },
+    "transferencia": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Tarjetas de importación/exportación bien alineadas.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-transferencia-desktop.png" },
+      "tablet": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Layout responsive correcto.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-transferencia-tablet.png" },
+      "mobile": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Sin desbordamiento ni recortes.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-transferencia-mobile.png" }
+    },
+    "auditoria": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Tabla y timestamps 24h DD/MM/AAAA HH:mm:ss correctos (cero AM/PM).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-auditoria-desktop.png" },
+      "tablet": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Encabezado OK; tabla usa overflow-x: auto (907px scrollable).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-auditoria-tablet.png" },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": true, "consoleErrors": 0, "failedRequests": 0, "notes": "Botón 'Vaciar' recortado ~80% fuera de pantalla (left=343..441 > 375px) y título comprimido por falta de flex-wrap (A5-04).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-auditoria-mobile-top.png" }
+    },
+    "costos": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "KPIs y tabla formateados correctamente ($ 18.003 / US$ 11,60 / DD/MM/AAAA).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-costos-desktop.png" },
+      "tablet": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "KPIs y tabla legibles sin desbordamiento.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-costos-tablet.png" },
+      "mobile": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "KPIs apilados correctamente; tabla contenida con overflow-x: auto (719px scrollable sin cortar pantalla).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-costos-mobile.png" }
+    },
+    "hojas-clientes": {
+      "desktop": { "status": "PASSED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Vista principal, ClientSheetModal y ClientSheetPrintView correctos en 1440x900.", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-hojas-clientes-desktop.png" },
+      "tablet": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "Vista principal y PrintView OK; en ClientSheetModal la pestaña '4. Observaciones Técnicas' sobresale levemente a la derecha (773px > 768px) (A5-02).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-hojas-clientes-modal-tablet.png" },
+      "mobile": { "status": "FAILED", "docOverflow": false, "mainClip": false, "consoleErrors": 0, "failedRequests": 0, "notes": "En ClientSheetModal el botón 'Guardar Cambios' queda 90% recortado fuera de pantalla (right=459 > 375px) (A5-02); en ClientSheetPrintView hay overflow horizontal (513px > 375px) recortando botón 'Cerrar' y tabla (A5-06); íconos Imprimir/Duplicar deformados a 3.3px-5px (A5-10).", "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-hojas-clientes-modal-mobile.png" }
+    }
+  },
+  "tests": [
+    { "id": "T01", "name": "Login Desktop y Tablet sin errores ni overflow", "status": "PASSED", "details": "Card centrada 400px, 0 errores JS/HTTP." },
+    { "id": "T02", "name": "Login Mobile (375x812) márgenes y responsive", "status": "FAILED", "findingId": "A5-11", "details": "Card x=0, w=375 toca ambos bordes del viewport." },
+    { "id": "T03", "name": "Contraste badge usuario header - admin (#2563eb / #ffffff)", "status": "PASSED", "details": "Ratio WCAG 2.1 medido: 5.17:1 (Pasa AA >= 4.5:1). Captura: a5-header-badge-admin-desktop.png" },
+    { "id": "T04", "name": "Contraste badge usuario header - laminadora (#06b6d4 / #0f172a)", "status": "PASSED", "details": "Ratio WCAG 2.1 medido: 7.35:1 (Pasa AAA >= 7:1). Texto: 'MAQUINA: LAM1'. Captura: a5-header-badge-laminadora-desktop.png" },
+    { "id": "T05", "name": "Contraste badge usuario header - encargado.planta (#f59e0b / #0f172a)", "status": "PASSED", "details": "Ratio WCAG 2.1 medido: 8.31:1 (Pasa AAA >= 7:1). Texto: 'ENCARGADO DE PLANTA'. Captura: a5-header-badge-encargado-planta-desktop.png" },
+    { "id": "T06", "name": "Header móvil (375px) espaciado vertical del badge", "status": "FAILED", "findingId": "A5-11", "details": "Badge envuelto en segunda línea toca borde inferior del header (bottom=76px en header de 77px) por padding: 0 1rem !important." },
+    { "id": "T07", "name": "Botón campana <Bell> en Header global", "status": "FAILED", "findingId": "A5-07", "details": "cursor: pointer sin <button> ni onClick; clic no produce ningún cambio DOM, ruta ni request." },
+    { "id": "T08", "name": "Menú drawer Sidebar en Tablet (768x1024)", "status": "PASSED", "details": "Botón hamburguesa visible, drawer abre y cierra con botón X. Captura: a5-sidebar-open-tablet.png" },
+    { "id": "T09", "name": "Menú drawer Sidebar en Mobile (375x812)", "status": "PASSED", "details": "Botón hamburguesa visible, drawer abre y cierra con botón X. Captura: a5-sidebar-open-mobile.png" },
+    { "id": "T10", "name": "Ortografía/tildes en etiquetas de Sidebar y Header", "status": "FAILED", "findingId": "A5-12", "details": "Múltiples etiquetas sin tildes en Sidebar.tsx y 'MAQUINA:' en Layout.tsx." },
+    { "id": "T11", "name": "Dashboard Desktop/Tablet sin errores consola/red", "status": "PASSED", "details": "0 console.error, 0 pageerror, 0 HTTP 4xx/5xx." },
+    { "id": "T12", "name": "Dashboard Mobile tabla Ordenes Recientes", "status": "FAILED", "findingId": "A5-05", "details": "Columna 'Estado Operativo' recortada (right=405px > 375px) sin scroll horizontal." },
+    { "id": "T13", "name": "Dashboard y Stock formato numérico es-AR bajo locale en-US", "status": "FAILED", "findingId": "A5-09", "details": "Se muestran comas US ('3,604 kg', '1,250 m', '2,496 Metros') por .toLocaleString() sin locale explícito." },
+    { "id": "T14", "name": "Órdenes de Producción (/ordenes) Desktop/Tablet/Mobile", "status": "PASSED", "details": "0 errores, tabla/tarjetas responsive con data-label, fechas DD/MM/AAAA." },
+    { "id": "T15", "name": "Nueva Orden (/ordenes/nueva) layout base en 3 resoluciones", "status": "PASSED", "details": "0 errores, 0 overflow en 1440/768/375." },
+    { "id": "T16", "name": "Nueva Orden - Secuencia de Colores (agregar fila) en 3 resoluciones", "status": "PASSED", "details": "Agrega fila y adapta a tarjetas en mobile sin desbordamiento." },
+    { "id": "T17", "name": "Nueva Orden - Productos de la Orden (agregar producto) en 3 resoluciones", "status": "PASSED", "details": "Agrega bloque de producto sin desbordamiento en las 3 resoluciones." },
+    { "id": "T18", "name": "Nueva Orden - DateInputAR popover y formato DD/MM/AAAA bajo en-US", "status": "PASSED", "details": "Popover dentro de viewport en 1440/768/375; selección 'Hoy' formatea '18/11/2026' (cero MM/DD/YYYY)." },
+    { "id": "T19", "name": "Detalle de Orden (/ordenes/1) Desktop y Tablet", "status": "PASSED", "details": "Todos los paneles, botones y fechas DD/MM/AAAA correctos." },
+    { "id": "T20", "name": "Detalle de Orden (/ordenes/1) Mobile (375x812)", "status": "FAILED", "findingId": "A5-01", "details": "Botón 'EDITAR ORDEN' recortado 100% fuera del viewport (left=389..541px)." },
+    { "id": "T21", "name": "Operación en Planta (/produccion) bandeja de órdenes y contadores", "status": "FAILED", "findingId": "A5-08", "details": "Badge indica '12 órdenes' mientras pastilla indica 'Todas (10)'; además 'Plan: 1500 m Metros' duplica unidad." },
+    { "id": "T22", "name": "Operación en Planta - Pestaña Ficha Técnica / Especificaciones (3 viewports)", "status": "PASSED", "details": "0 errores, 0 overflow, 0 recorte en Desktop, Tablet y Mobile." },
+    { "id": "T23", "name": "Operación en Planta - Pestaña Checklist y Calidad (3 viewports)", "status": "PASSED", "details": "0 errores, 0 overflow, 0 recorte en Desktop, Tablet y Mobile." },
+    { "id": "T24", "name": "Operación en Planta - Pestaña Tiempos y Paradas layout (3 viewports)", "status": "PASSED", "details": "0 errores, 0 overflow, 0 recorte en Desktop, Tablet y Mobile." },
+    { "id": "T25", "name": "Operación en Planta - Tiempos y Paradas popover DateInputAR (3 viewports)", "status": "PASSED", "details": "Visible, dentro del viewport y sin recorte por ancestro overflow:hidden en 1440/768/375." },
+    { "id": "T26", "name": "Operación en Planta - Tiempos y Paradas popovers TimeInput24h inicio/fin (3 viewports)", "status": "PASSED", "details": "Horas 00-23, cero AM/PM, selección '14:30' verificada, sin recorte en 1440/768/375." },
+    { "id": "T27", "name": "Operación en Planta - Pestaña Producción y Métricas (3 viewports)", "status": "PASSED", "details": "0 errores, 0 overflow, 0 recorte en Desktop, Tablet y Mobile." },
+    { "id": "T28", "name": "Histórico de Órdenes (/historial) layout y DateInputAR en 3 viewports", "status": "PASSED", "details": "Tarjetas responsive y popovers Desde/Hasta dentro del viewport en 1440/768/375." },
+    { "id": "T29", "name": "Histórico de Órdenes - Filtro de estado 'Ordenes por realizar'", "status": "FAILED", "findingId": "A5-03", "details": "Valor de <option> tiene mojibake 'Ã“rdenes por realizar' y devuelve 0 resultados frente a 13 órdenes." },
+    { "id": "T30", "name": "Stock Operativo (/stock) layout responsive en 3 viewports", "status": "PASSED", "details": "Tabla/tarjetas con data-label, 0 overflow, fechas DD/MM/AAAA." },
+    { "id": "T31", "name": "Importación / Exportación (/transferencia) en 3 viewports", "status": "PASSED", "details": "0 errores, 0 overflow en Desktop, Tablet y Mobile." },
+    { "id": "T32", "name": "Auditoría del Sistema (/auditoria) Desktop y Tablet + formato 24h", "status": "PASSED", "details": "Timestamps '18/11/2026 13:28:18' en 24h (cero AM/PM), 0 errores." },
+    { "id": "T33", "name": "Auditoría del Sistema (/auditoria) Mobile (375x812)", "status": "FAILED", "findingId": "A5-04", "details": "Botón 'Vaciar' recortado ~80% fuera del viewport (left=343..441px) por falta de flex-wrap." },
+    { "id": "T34", "name": "Rentabilidad y Costos (/costos) en 3 viewports", "status": "PASSED", "details": "0 errores, formato es-AR correcto ($ 18.003 / US$ 11,60), tabla scrollable en mobile." },
+    { "id": "T35", "name": "Hojas de Clientes (/hojas-clientes) vista principal Desktop y Tablet", "status": "PASSED", "details": "0 errores, 0 overflow, fechas DD/MM/AAAA." },
+    { "id": "T36", "name": "Hojas de Clientes (/hojas-clientes) vista principal Mobile íconos de acción", "status": "FAILED", "findingId": "A5-10", "details": "Íconos SVG de Imprimir (3.3px) y Duplicar (5px) aplastados por falta de flexShrink: 0." },
+    { "id": "T37", "name": "Hojas de Clientes - ClientSheetModal Desktop", "status": "PASSED", "details": "Modal 960px centrado, todos los botones y pestañas visibles." },
+    { "id": "T38", "name": "Hojas de Clientes - ClientSheetModal Tablet y Mobile", "status": "FAILED", "findingId": "A5-02", "details": "En Mobile 'Guardar Cambios' recortado 90% fuera del modal (right=459 > 375px); pestañas desbordan en Mobile y levemente en Tablet." },
+    { "id": "T39", "name": "Hojas de Clientes - ClientSheetPrintView Desktop y Tablet", "status": "PASSED", "details": "Vista previa A4 limpia, fecha 24h '18/11/2026 13:05', botones Imprimir y Cerrar visibles." },
+    { "id": "T40", "name": "Hojas de Clientes - ClientSheetPrintView Mobile (375x812)", "status": "FAILED", "findingId": "A5-06", "details": "Overflow horizontal (513px > 375px), botón 'Cerrar' desborda derecha y tabla técnica se recorta." },
+    { "id": "T41", "name": "Ausencia global de console.error en 12 pantallas x 3 viewports", "status": "PASSED", "details": "0 console.error registrados en las 36 combinaciones." },
+    { "id": "T42", "name": "Ausencia global de pageerror (excepciones JS no capturadas)", "status": "PASSED", "details": "0 pageerror en las 36 combinaciones." },
+    { "id": "T43", "name": "Ausencia global de requests HTTP fallidos (4xx/5xx)", "status": "PASSED", "details": "0 respuestas >= 400 en toda la navegación." },
+    { "id": "T44", "name": "Ausencia global de fugas de fecha US (MM/DD/YYYY) bajo locale en-US", "status": "PASSED", "details": "0 fechas en formato US detectadas en tablas, formularios, popovers o vista de impresión." },
+    { "id": "T45", "name": "Ausencia global de fugas de hora 12h (AM/PM) bajo locale en-US", "status": "PASSED", "details": "0 ocurrencias de AM/PM en toda la aplicación (incluyendo Auditoría, Tiempos y Paradas, PrintView)." },
+    { "id": "T46", "name": "Ausencia de inputs nativos <input type='date'> o <input type='time'>", "status": "PASSED", "details": "0 inputs nativos date/time; todos usan DateInputAR y TimeInput24h." }
+  ],
+  "findings": [
+    {
+      "id": "A5-01",
+      "title": "Botón primario 'EDITAR ORDEN' recortado 100% fuera de pantalla en Detalle de Orden en Mobile (375x812)",
+      "severity": "ALTO",
+      "category": "Responsive / Accesibilidad",
+      "confirmed": true,
+      "affectedScreen": "/ordenes/1 (Detalle de Orden)",
+      "affectedViewports": ["mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/OrderDetail.tsx (líneas 430-515) y frontend/src/components/Layout.tsx (línea 112)",
+      "reproductionSteps": [
+        "Iniciar sesión como admin en viewport Mobile 375x812.",
+        "Navegar a /ordenes/1.",
+        "Observar la barra de botones de acción superior debajo del título 'Orden #QA-BASE-001'."
+      ],
+      "expectedResult": "Los tres botones ('PRODUCTO TERMINADO', 'FICHA TÉCNICA CLIENTE' y 'EDITAR ORDEN') deben ajustarse con flex-wrap o apilarse dentro del ancho de 375px para permanecer visibles y clicables.",
+      "actualResult": "El contenedor de acciones tiene ancho 525px sin flex-wrap dentro de <main style={{ overflowX: 'hidden' }}> (scrollWidth=541px > clientWidth=375px). El enlace 'EDITAR ORDEN' queda posicionado en left=389px..541px, completamente invisible e inaccesible.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-detalle-orden-mobile-top.png"
+    },
+    {
+      "id": "A5-02",
+      "title": "Botón 'Guardar Cambios' recortado ~90% fuera del modal ClientSheetModal en Mobile y pestañas desbordadas en Tablet/Mobile",
+      "severity": "ALTO",
+      "category": "Responsive / Funcional UX",
+      "confirmed": true,
+      "affectedScreen": "/hojas-clientes (Modal ClientSheetModal)",
+      "affectedViewports": ["mobile (375x812)", "tablet (768x1024)"],
+      "affectedFile": "frontend/src/components/ClientSheetModal.tsx (barra de pestañas y footer ~líneas 810-855)",
+      "reproductionSteps": [
+        "Iniciar sesión como admin (o encargado.planta) en viewport Mobile 375x812.",
+        "Ir a /hojas-clientes y pulsar 'Editar' en 'Hoja QA Galletas 250g' (o '+ Nueva Hoja Técnica').",
+        "Observar el pie del modal y la barra de 4 pestañas en 375x812 y 768x1024."
+      ],
+      "expectedResult": "El botón principal 'Guardar Cambios' / 'Crear Hoja Técnica' y las 4 pestañas deben adaptarse al ancho móvil/tablet sin recortarse fuera del modal.",
+      "actualResult": "En Mobile (375x812), los botones del footer ('Anterior', 'Siguiente', 'Cancelar', 'Guardar Cambios') no hacen wrap; 'Guardar Cambios' queda en left=332px..459px (90% recortado fuera de la tarjeta modal de 343px). Además las pestañas 3 y 4 desbordan hasta right=773px en Mobile, y la pestaña 4 se recorta levemente en Tablet (right=773px > 768px).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-hojas-clientes-modal-mobile.png",
+      "additionalScreenshots": [
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-hojas-clientes-modal-tablet.png"
+      ]
+    },
+    {
+      "id": "A5-03",
+      "title": "Filtro de estado 'Ordenes por realizar' roto en Histórico de Órdenes por mojibake ('Ã“rdenes por realizar')",
+      "severity": "ALTO",
+      "category": "Codificación / Funcional UX",
+      "confirmed": true,
+      "affectedScreen": "/historial (Histórico de Órdenes)",
+      "affectedViewports": ["desktop (1440x900)", "tablet (768x1024)", "mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/OrderHistory.tsx (línea 181 y filtro en línea 75)",
+      "reproductionSteps": [
+        "Iniciar sesión como admin y navegar a /historial (con órdenes existentes en estado 'Órdenes por realizar', ej. QA-BASE-001).",
+        "Verificar que con 'Todos los estados' se listan las órdenes (13 filas observadas).",
+        "Seleccionar la opción 'Ordenes por realizar' en el desplegable de estado."
+      ],
+      "expectedResult": "La tabla debe filtrar y mostrar las órdenes cuyo estado es 'Órdenes por realizar'.",
+      "actualResult": "El atributo value de la opción está mal codificado como 'Ã“rdenes por realizar'. Al seleccionarla, order.status === filterStatus nunca coincide y la tabla muestra 'No se encontraron ordenes con estos filtros.' (0 resultados).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-historial-filtro-roto-desktop.png"
+    },
+    {
+      "id": "A5-04",
+      "title": "Botón 'Vaciar' recortado ~80% fuera de pantalla y título comprimido en Auditoría del Sistema en Mobile (375x812)",
+      "severity": "MEDIO",
+      "category": "Responsive / Layout",
+      "confirmed": true,
+      "affectedScreen": "/auditoria (Auditoría del Sistema)",
+      "affectedViewports": ["mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/AuditLogs.tsx (líneas 86-102)",
+      "reproductionSteps": [
+        "Iniciar sesión como admin en viewport Mobile 375x812.",
+        "Navegar a /auditoria.",
+        "Observar el encabezado superior con el título y los botones 'Exportar' y 'Vaciar'."
+      ],
+      "expectedResult": "El encabezado debe apilarse o hacer flex-wrap en pantallas móviles manteniendo accesibles ambos botones.",
+      "actualResult": "El contenedor flex del encabezado no envuelve en móvil (main.scrollWidth=441px > clientWidth=375px), comprimiendo el título 'Auditoría del Sistema' en 3 líneas angostas y recortando el botón 'Vaciar' (left=343px..441px).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-auditoria-mobile-top.png"
+    },
+    {
+      "id": "A5-05",
+      "title": "Tabla 'Ordenes Recientes' en Dashboard recorta columna 'Estado Operativo' en Mobile (375x812) sin scroll horizontal",
+      "severity": "MEDIO",
+      "category": "Responsive / Tabla",
+      "confirmed": true,
+      "affectedScreen": "/ (Dashboard)",
+      "affectedViewports": ["mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/Dashboard.tsx (líneas 110-144)",
+      "reproductionSteps": [
+        "Iniciar sesión como admin en viewport Mobile 375x812.",
+        "En Dashboard (/), desplazarse hasta la tarjeta 'Ordenes Recientes'."
+      ],
+      "expectedResult": "La tabla debe convertirse a tarjetas (.table-responsive) o contar con un contenedor overflow-x: auto para que todas las columnas sean legibles en 375px.",
+      "actualResult": "La tabla (ancho 371px, left=35px..405px) está dentro de un contenedor con overflow-x: visible bajo <main overflow-x: hidden>. Los encabezados 'PRODUCTO' y 'ETAPA' se tocan y la columna 'ESTADO OPERATIVO' queda recortada a la derecha ('PENDIEN IMPRESION', 'FINALIZA', 'ENTREGA') sin posibilidad de desplazamiento.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-dashboard-mobile-table.png"
+    },
+    {
+      "id": "A5-06",
+      "title": "Vista de impresión ClientSheetPrintView presenta desbordamiento horizontal en Mobile (375x812), recortando botón 'Cerrar' y tabla",
+      "severity": "MEDIO",
+      "category": "Responsive / Modal de Impresión",
+      "confirmed": true,
+      "affectedScreen": "/hojas-clientes (ClientSheetPrintView)",
+      "affectedViewports": ["mobile (375x812)"],
+      "affectedFile": "frontend/src/components/ClientSheetPrintView.tsx (líneas 63-130 y tabla de parámetros)",
+      "reproductionSteps": [
+        "Iniciar sesión como admin en viewport Mobile 375x812.",
+        "Ir a /hojas-clientes y pulsar 'Imprimir' en 'Hoja QA Galletas 250g'."
+      ],
+      "expectedResult": "La barra de acciones ('Imprimir Hoja' y 'Cerrar') debe ajustarse al ancho de 375px y la hoja imprimible debe permitir scroll contenido o adaptación sin cortar botones.",
+      "actualResult": "El overlay desborda horizontalmente (scrollWidth=513px > clientWidth=375px), el botón 'Cerrar' excede el borde derecho (left=291..386px) y la tabla de 4 columnas '1. PARÁMETROS TÉCNICOS DE PREPARACIÓN EN MÁQUINA' se corta fuera del viewport.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-hojas-clientes-print-mobile.png"
+    },
+    {
+      "id": "A5-07",
+      "title": "Ícono de campana <Bell> en Header global simula botón interactivo pero carece de handler y acción",
+      "severity": "MEDIO",
+      "category": "UX / Control Inerte",
+      "confirmed": true,
+      "affectedScreen": "Global (Layout Header en todas las pantallas autenticadas)",
+      "affectedViewports": ["desktop (1440x900)", "tablet (768x1024)", "mobile (375x812)"],
+      "affectedFile": "frontend/src/components/Layout.tsx (línea 85)",
+      "reproductionSteps": [
+        "Iniciar sesión con cualquier usuario.",
+        "Hacer clic en el ícono de campana ubicado en la esquina superior derecha del header."
+      ],
+      "expectedResult": "Debe abrir un panel/popover de notificaciones o, si la funcionalidad no existe, no renderizarse como elemento clicable.",
+      "actualResult": "Renderiza <Bell size={20} style={{ cursor: 'pointer' }} /> sin etiqueta <button>, sin aria-label ni onClick. Al hacer clic no produce ningún cambio en el DOM, URL ni solicitudes de red.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-header-badge-admin-desktop.png"
+    },
+    {
+      "id": "A5-08",
+      "title": "Contadores inconsistentes en Bandeja de Trabajo de Operación en Planta ('12 órdenes' vs 'Todas (10)')",
+      "severity": "MEDIO",
+      "category": "UX / Consistencia de Datos en UI",
+      "confirmed": true,
+      "affectedScreen": "/produccion (Operación en Planta)",
+      "affectedViewports": ["desktop (1440x900)", "tablet (768x1024)", "mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/ProductionProcess.tsx (líneas 1062-1078, 1299 y 1329)",
+      "reproductionSteps": [
+        "Iniciar sesión como admin y navegar a /produccion en etapa Impresión.",
+        "Comparar el contador junto al título 'Bandeja de Trabajo — Seleccione una Orden' con el contador de la pastilla 'Todas (...)'."
+      ],
+      "expectedResult": "El total del encabezado y el total de la pastilla 'Todas' deben coincidir exactamente con la cantidad de tarjetas mostradas.",
+      "actualResult": "El badge superior muestra '12 órdenes' (y se listan 12 tarjetas en pantalla), mientras que la pastilla de filtro muestra 'Todas (10)' ('En Proc. (4)', 'Pend. (4)', 'Listas (2)'), porque counters solo cuenta órdenes que ya tienen un registro en o.processes para la etapa activa.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-produccion-mobile.png"
+    },
+    {
+      "id": "A5-09",
+      "title": "Fuga de formato numérico US (coma como separador de miles) en Dashboard y Stock Operativo bajo locale en-US",
+      "severity": "MEDIO",
+      "category": "Localización es-AR",
+      "confirmed": true,
+      "affectedScreen": "/ (Dashboard) y /stock (Stock Operativo)",
+      "affectedViewports": ["desktop (1440x900)", "tablet (768x1024)", "mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/Dashboard.tsx (líneas 94, 106, 107), frontend/src/pages/StockView.tsx (línea 179), frontend/src/pages/OrderDetail.tsx (línea 757)",
+      "reproductionSteps": [
+        "Abrir la aplicación con navegador configurado en locale 'en-US' y timezone 'America/Argentina/Buenos_Aires'.",
+        "Observar las métricas numéricas >= 1000 en Dashboard ('Stock Operativo', 'Metros Procesados') y en Stock Operativo ('Stock Disponible')."
+      ],
+      "expectedResult": "Todos los valores numéricos deben formatearse explícitamente en 'es-AR' con punto de miles (ej. '3.604 kg', '1.250 m', '2.496 Metros'), consistente con /costos ('$ 18.003').",
+      "actualResult": "Al invocar .toLocaleString() sin argumento de locale, el navegador en-US muestra '3,604 kg', '1,250 m' y '2,496 Metros'. (Nota: las fechas DD/MM/AAAA y horas 24h sí están correctamente aisladas sin fugas US).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-stock-mobile.png",
+      "additionalScreenshots": [
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-dashboard-mobile-table.png"
+      ]
+    },
+    {
+      "id": "A5-10",
+      "title": "Íconos SVG comprimidos/deformados en botones de tarjetas de Hojas de Clientes en Mobile (375x812)",
+      "severity": "BAJO",
+      "category": "UI / Responsive Visual",
+      "confirmed": true,
+      "affectedScreen": "/hojas-clientes (Hojas de Clientes)",
+      "affectedViewports": ["mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/ClientSheetsView.tsx (líneas 834-895)",
+      "reproductionSteps": [
+        "Abrir /hojas-clientes en viewport Mobile 375x812.",
+        "Observar los botones 'Imprimir', 'Editar' y 'Duplicar' de la tarjeta 'Hoja QA Galletas 250g'."
+      ],
+      "expectedResult": "Los íconos SVG deben conservar su relación de aspecto 14x14px (flexShrink: 0).",
+      "actualResult": "En 375px, el contenedor flex comprime los SVG: el ícono de 'Imprimir' mide 3.3px x 14px y el de 'Duplicar' mide 5.0px x 14px, viéndose como líneas distorsionadas. Un efecto menor similar ocurre en el ícono izquierdo del encabezado de bandeja en /produccion móvil.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-hojas-clientes-mobile.png"
+    },
+    {
+      "id": "A5-11",
+      "title": "Tarjeta de Login sin margen lateral en Mobile y badge de usuario pegado al borde inferior del header móvil",
+      "severity": "BAJO",
+      "category": "UI / Espaciado Responsive",
+      "confirmed": true,
+      "affectedScreen": "Login (/) y Header global en Mobile",
+      "affectedViewports": ["mobile (375x812)"],
+      "affectedFile": "frontend/src/pages/LoginPage.tsx (líneas 29-41) y frontend/src/index.css (líneas 234-236)",
+      "reproductionSteps": [
+        "Abrir / sin sesión en Mobile 375x812 y observar los bordes laterales de la tarjeta de login.",
+        "Iniciar sesión (ej. encargado.planta o laminadora) en Mobile 375x812 y observar el badge de rol en el header."
+      ],
+      "expectedResult": "La tarjeta de Login debe mantener un margen/padding lateral (ej. 1rem) y el header móvil debe conservar padding vertical cuando el badge baja a una segunda línea.",
+      "actualResult": "La tarjeta de Login ocupa 375px completos (x=0..375) tocando los bordes de pantalla; en el header móvil, .header-wrapper { padding: 0 1rem !important } elimina el padding vertical y el badge queda apoyado sobre el borde inferior (bottom=76px en header de 77px).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-login-mobile.png",
+      "additionalScreenshots": [
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-header-badge-encargado-planta-mobile.png"
+      ]
+    },
+    {
+      "id": "A5-12",
+      "title": "Falta sistemática de tildes en menú lateral y encabezados, ícono duplicado en Sidebar y unidad duplicada en tarjetas de Planta",
+      "severity": "BAJO",
+      "category": "UX / Copywriting e Iconografía",
+      "confirmed": true,
+      "affectedScreen": "Sidebar global, Header máquina, /historial y /produccion",
+      "affectedViewports": ["desktop (1440x900)", "tablet (768x1024)", "mobile (375x812)"],
+      "affectedFile": "frontend/src/components/Sidebar.tsx (líneas 18-26), frontend/src/components/Layout.tsx (línea 63), frontend/src/pages/OrderHistory.tsx (líneas 114-116, 154, 172), frontend/src/pages/ProductionProcess.tsx (línea 1382)",
+      "reproductionSteps": [
+        "Revisar los ítems del menú lateral y el badge del usuario 'laminadora'.",
+        "Observar la tarjeta #QA-BASE-001 en /produccion ('Plan: 1500 m Metros')."
+      ],
+      "expectedResult": "Textos en español correctamente acentuados, ícono diferenciado para Rentabilidad y Costos, y sin duplicación de unidades en cantidad planificada.",
+      "actualResult": "El Sidebar muestra sin tildes: 'Ordenes de Produccion', 'Operacion en Planta', 'Historico de Ordenes', 'Importacion / Exportacion', 'Auditoria del Sistema', y reutiliza el ícono LayoutDashboard en 'Rentabilidad y Costos'. El badge de máquina dice 'MAQUINA: LAM1' sin tilde. En /produccion, la orden #QA-BASE-001 muestra 'Plan: 1500 m Metros'.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-sidebar-open-mobile.png",
+      "additionalScreenshots": [
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-produccion-mobile.png",
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a5-header-badge-laminadora-mobile.png"
+      ]
+    }
+  ]
+}

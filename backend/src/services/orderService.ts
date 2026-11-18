@@ -19,8 +19,8 @@ const isPostgresEnvironment = (): boolean => {
 
 const acquireOrderRowLock = async (tx: any, orderId: number) => {
   if (isPostgresEnvironment()) {
-    // In PostgreSQL, acquire pessimistic exclusive row lock using $queryRaw explicitly within silcar schema
-    await tx.$queryRaw`SELECT id FROM "silcar"."ProductionOrder" WHERE id = ${orderId} FOR UPDATE`;
+    // In PostgreSQL, acquire pessimistic exclusive row lock dynamically within the active connection schema
+    await tx.$queryRaw`SELECT id FROM "ProductionOrder" WHERE id = ${orderId} FOR UPDATE`;
   }
 };
 
@@ -211,15 +211,22 @@ const normalizeRole = (role?: string) => {
 };
 
 const ensureAdmin = (actor?: ActorContext) => {
-  if (normalizeRole(actor?.role) !== 'ADMIN') {
-    throw new Error('Solo administracion puede modificar la base de la orden');
+  const role = normalizeRole(actor?.role);
+  if (role !== 'ADMIN') {
+    const err: any = new Error('Solo administración puede modificar la base de la orden');
+    err.status = 403;
+    err.statusCode = 403;
+    throw err;
   }
 };
 
 const ensureProductionActor = (actor?: ActorContext) => {
   const role = normalizeRole(actor?.role);
-  if (role !== 'ADMIN' && role !== 'MACHINE') {
-    throw new Error('Solo administracion o planta puede avanzar una orden');
+  if (role !== 'ADMIN' && role !== 'MACHINE' && role !== 'ENCARGADO_PLANTA') {
+    const err: any = new Error('Acceso denegado: se requieren permisos de administración o planta para esta operación');
+    err.status = 403;
+    err.statusCode = 403;
+    throw err;
   }
 };
 
@@ -383,6 +390,34 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
   const firstProduct = products && products.length > 0 ? products[0] : { productId, plannedQty };
   const finalProductId = parseSafeInt(firstProduct?.productId ?? productId);
   const finalPlannedQty = normalizeQtyText(firstProduct?.plannedQty ?? plannedQty);
+
+  if (!finalPlannedQty) {
+    const err: any = new Error('La cantidad planificada es obligatoria');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parsedQtyNum = parseFloat(String(finalPlannedQty).replace(',', '.'));
+  if (isNaN(parsedQtyNum) || !Number.isFinite(parsedQtyNum) || parsedQtyNum <= 0) {
+    const err: any = new Error('La cantidad planificada debe ser un número mayor a cero');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (products && Array.isArray(products)) {
+    for (const prod of products) {
+      if (!prod.productId) continue;
+      const pQty = parseFloat(String(prod.plannedQty ?? '').replace(',', '.'));
+      if (isNaN(pQty) || !Number.isFinite(pQty) || pQty <= 0) {
+        const err: any = new Error('La cantidad planificada de cada producto debe ser mayor a cero');
+        err.status = 400;
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+  }
 
   return await prisma.$transaction(async (tx) => {
     // 1. Create the base order
@@ -614,7 +649,14 @@ export const getAllOrders = async (machineId?: number, month?: string) => {
   return orders.map(enrichOrderOperationalState);
 };
 
-export const getOrderById = async (id: number) => {
+export const getOrderById = async (id: number, actor?: ActorContext) => {
+  if (isNaN(id) || id <= 0) {
+    const err: any = new Error('ID de orden inválido');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
   const order = await prisma.productionOrder.findUnique({
     where: { id },
     include: {
@@ -677,7 +719,69 @@ export const getOrderById = async (id: number) => {
     }
   });
 
-  return order ? enrichOrderOperationalState(order) : null;
+  if (!order) return null;
+
+  // Machine isolation check: a machine can only inspect orders assigned to it
+  const role = normalizeRole(actor?.role);
+  if (role === 'MACHINE' && actor?.machineId) {
+    const isAssigned = order.machineId === actor.machineId || (order.processes || []).some((p: any) => p.machineId === actor.machineId);
+    if (!isAssigned) {
+      const err: any = new Error(`Acceso denegado: la orden #${order.orderNumber} no está asignada a su máquina`);
+      err.status = 403;
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+
+  let reopenHistory: Array<{
+    id: number;
+    date: Date;
+    adminId: number | null;
+    adminName: string;
+    adminUsername: string | null;
+    reason: string;
+    previousStatus: string;
+    newStatus: string;
+    reopenedStages: string[];
+  }> = [];
+
+  try {
+    const auditLogs = await prisma.systemAuditLog.findMany({
+      where: {
+        action: 'REOPEN',
+        entity: 'ProductionOrder',
+        details: { contains: `"orderId":${id},` }
+      },
+      orderBy: { date: 'desc' }
+    });
+
+    reopenHistory = auditLogs.map((log: any) => {
+      let parsed: any = {};
+      try {
+        parsed = log.details ? JSON.parse(log.details) : {};
+      } catch {
+        parsed = {};
+      }
+      return {
+        id: log.id,
+        date: log.date,
+        adminId: parsed.adminId ?? log.userId ?? null,
+        adminName: parsed.adminName || log.userStr || 'Administrador',
+        adminUsername: parsed.adminUsername || null,
+        reason: parsed.reason || '',
+        previousStatus: parsed.previousStatus || 'Finalizadas',
+        newStatus: parsed.newStatus || 'En proceso',
+        reopenedStages: Array.isArray(parsed.reopenedStages) ? parsed.reopenedStages : []
+      };
+    });
+  } catch (err) {
+    console.warn('Could not load reopenHistory for order', id, err);
+  }
+
+  return {
+    ...enrichOrderOperationalState(order),
+    reopenHistory
+  };
 };
 
 export const createProcess = async (processData: any, actor?: ActorContext) => {
@@ -691,9 +795,22 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
     startTime,
     endTime,
     scrapKg,
-    observations,
-    specificData
+    observations
   } = processData;
+
+  const rawSpecific = processData.specificData || {};
+  const specificData: any = {
+    ...rawSpecific,
+    ...(processData.printingData || {}),
+    ...(processData.laminationData || {}),
+    ...(processData.refiladoData || {}),
+    ...(processData.confeccionData || {}),
+    metricEntries: rawSpecific.metricEntries || processData.metricEntries,
+    materialLots: rawSpecific.materialLots || processData.materialLots,
+    scrapEntries: rawSpecific.scrapEntries || processData.scrapEntries,
+    outputBobbins: rawSpecific.outputBobbins || processData.refiladoData?.outputBobbins || processData.outputBobbins,
+    outputs: rawSpecific.outputs || processData.confeccionData?.outputs || processData.outputs
+  };
 
   const stage = String(type || '').toUpperCase();
 
@@ -709,7 +826,27 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
     });
 
     if (!order) {
-      throw new Error(`Order with ID ${orderId} not found`);
+      const err: any = new Error(`Order with ID ${orderId} not found`);
+      err.status = 404;
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (order.status === 'Finalizadas' || order.status === 'Entregadas') {
+      const err: any = new Error('La orden se encuentra finalizada. Un administrador debe reabrirla para continuar cargando información.');
+      err.status = 400;
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (normalizeRole(actor?.role) === 'MACHINE' && actor?.machineId) {
+      const isAssigned = order.machineId === actor.machineId || (order.processes || []).some((p: any) => p.machineId === actor.machineId);
+      if (!isAssigned) {
+        const err: any = new Error(`Acceso denegado: la orden #${order.orderNumber} no está asignada a su máquina`);
+        err.status = 403;
+        err.statusCode = 403;
+        throw err;
+      }
     }
 
     const existingInProgress = await tx.productionProcess.findFirst({
@@ -1019,13 +1156,17 @@ const arePlannedStagesComplete = (order: any) => {
 };
 
 const validateMachineStageAuthorization = async (actor: ActorContext | undefined, stage: string, tx: any) => {
-  if (normalizeRole(actor?.role) === 'ADMIN') {
+  const role = normalizeRole(actor?.role);
+  if (role === 'ADMIN' || role === 'ENCARGADO_PLANTA') {
     return;
   }
 
-  if (normalizeRole(actor?.role) === 'MACHINE') {
+  if (role === 'MACHINE') {
     if (!actor?.machineId) {
-      throw new Error('Operacion no autorizada: el usuario de planta no tiene una maquina asignada');
+      const err: any = new Error('Operación no autorizada: el usuario de planta no tiene una máquina asignada');
+      err.status = 403;
+      err.statusCode = 403;
+      throw err;
     }
 
     const machine = await tx.machine.findUnique({
@@ -1033,14 +1174,26 @@ const validateMachineStageAuthorization = async (actor: ActorContext | undefined
     });
 
     if (!machine) {
-      throw new Error(`Maquina ID ${actor.machineId} no encontrada`);
+      const err: any = new Error(`Máquina ID ${actor.machineId} no encontrada`);
+      err.status = 404;
+      err.statusCode = 404;
+      throw err;
     }
 
     const machineType = String(machine.type || '').toUpperCase();
-    if (machineType !== stage) {
-      throw new Error(`Acceso denegado: maquina ${machine.name} (${machineType}) no esta autorizada para la etapa ${stage}`);
+    if (machineType !== stage.toUpperCase()) {
+      const err: any = new Error(`Acceso denegado: máquina ${machine.name} (${machineType}) no está autorizada para la etapa ${stage}`);
+      err.status = 403;
+      err.statusCode = 403;
+      throw err;
     }
+    return;
   }
+
+  const err: any = new Error(`Acceso denegado: el rol ${actor?.role || 'desconocido'} no tiene permisos para operar la etapa ${stage}`);
+  err.status = 403;
+  err.statusCode = 403;
+  throw err;
 };
 
 const validateStagePrecedence = (order: any, stageToStart: string) => {
@@ -1424,73 +1577,145 @@ export const finalizeOrder = async (id: number, actor?: ActorContext) => {
   }, TRANSACTION_OPTIONS);
 };
 
-export const reopenFinishedOrder = async (id: number, actor?: ActorContext) => {
-  ensureProductionActor(actor);
+export const reopenFinishedOrder = async (id: number, reason?: string, actor?: ActorContext) => {
+  ensureAdmin(actor);
+
+  const cleanReason = String(reason || '').trim();
+  if (cleanReason.length < 3) {
+    throw new Error('Debe indicar un motivo obligatorio para reabrir la orden (mínimo 3 caracteres).');
+  }
 
   return await prisma.$transaction(async (tx) => {
+    await acquireOrderRowLock(tx, id);
+
     const order = await tx.productionOrder.findUnique({
       where: { id },
-      include: { products: true }
+      include: {
+        products: true,
+        processes: true
+      }
     });
 
     if (!order) throw new Error('Orden no encontrada');
-    if (order.status === 'Entregadas') throw new Error('La orden ya fue entregada');
-    if (order.status !== 'Finalizadas') return order;
+    if (order.status === 'Entregadas') throw new Error('No se puede reabrir una orden que ya fue entregada');
+    if (order.status !== 'Finalizadas') {
+      throw new Error('Solo se pueden reabrir órdenes que se encuentren en estado Finalizadas');
+    }
 
+    const previousStatus = order.status;
     const { productId, qty } = getFinishedStockData(order);
 
-    const finishMovement = productId && qty > 0
-      ? await tx.stockMovement.findFirst({
-          where: {
-            orderId: order.id,
+    // Check net finished-product stock added by previous finalization(s) to avoid duplicate reversals
+    if (productId && qty > 0) {
+      const productMovements = await tx.stockMovement.findMany({
+        where: {
+          orderId: order.id,
+          itemType: 'PRODUCTO',
+          productId,
+          type: { in: ['INGRESO', 'AJUSTE'] }
+        }
+      });
+
+      const netFinishedQty = productMovements.reduce(
+        (acc: number, mov: any) => acc + (Number(mov.qty || 0) * Number(mov.sign || 0)),
+        0
+      );
+
+      if (netFinishedQty > 0) {
+        const revertQty = Math.min(qty, netFinishedQty);
+        await tx.currentStock.upsert({
+          where: { productId },
+          update: {
+            stockActual: { decrement: revertQty },
+            lastUpdate: new Date(),
+            updateSource: `Reapertura orden ${order.orderNumber}`
+          },
+          create: {
+            productId,
+            stockActual: -revertQty,
+            itemType: 'PRODUCTO',
+            unit: order.unit,
+            lastUpdate: new Date(),
+            updateSource: `Reapertura orden ${order.orderNumber}`
+          }
+        });
+
+        await tx.stockMovement.create({
+          data: {
+            type: 'AJUSTE',
             itemType: 'PRODUCTO',
             productId,
-            type: 'INGRESO',
-            sign: 1
-          },
-          orderBy: { date: 'desc' }
+            qty: revertQty,
+            unit: order.unit,
+            sign: -1,
+            orderId: order.id,
+            observations: `Reversión de producto terminado por reapertura de orden ${order.orderNumber}. Motivo: ${cleanReason}`
+          }
+        });
+      }
+    }
+
+    // Reactivate finalized operational stages to 'en_proceso' preserving 100% of metrics, lots, times, checklists & quality records
+    const finalizedProcesses = (order.processes || []).filter((p: any) => p.status === 'finalizado');
+    const reopenedStages: string[] = [];
+
+    for (const proc of finalizedProcesses) {
+      await tx.productionProcess.update({
+        where: { id: proc.id },
+        data: {
+          status: 'en_proceso',
+          endTime: null
+        }
+      });
+      if (!reopenedStages.includes(proc.type)) {
+        reopenedStages.push(proc.type);
+      }
+    }
+
+    const hasOperationalProcess = (order.processes || []).some((p: any) => p.status !== 'Planificada');
+    const newStatus = hasOperationalProcess ? 'En proceso' : 'Órdenes por realizar';
+
+    const updatedOrder = await tx.productionOrder.update({
+      where: { id },
+      data: {
+        status: newStatus,
+        closedAt: null,
+        approvedPrinting: false,
+        approvedLamination: false,
+        approvedRefilado: false,
+        approvedConfeccion: false
+      }
+    });
+
+    const adminUser = actor?.userId
+      ? await tx.user.findUnique({
+          where: { id: actor.userId },
+          select: { id: true, username: true, name: true }
         })
       : null;
 
-    if (productId && qty > 0 && finishMovement) {
-      await tx.currentStock.upsert({
-        where: { productId },
-        update: {
-          stockActual: { decrement: qty },
-          lastUpdate: new Date(),
-          updateSource: `Reapertura orden ${order.orderNumber}`
-        },
-        create: {
-          productId,
-          stockActual: -qty,
-          itemType: 'PRODUCTO',
-          unit: order.unit,
-          lastUpdate: new Date(),
-          updateSource: `Reapertura orden ${order.orderNumber}`
-        }
-      });
-
-      await tx.stockMovement.create({
-        data: {
-          type: 'AJUSTE',
-          itemType: 'PRODUCTO',
-          productId,
-          qty,
-          unit: order.unit,
-          sign: -1,
-          orderId: order.id,
-          observations: `Reversion de producto terminado por reapertura de orden ${order.orderNumber}`
-        }
-      });
-    }
-
-    return await tx.productionOrder.update({
-      where: { id },
+    await tx.systemAuditLog.create({
       data: {
-        status: 'En proceso',
-        closedAt: null
+        userId: adminUser?.id ?? actor?.userId ?? null,
+        userStr: adminUser ? `${adminUser.name} (${adminUser.username})` : 'Administrador',
+        action: 'REOPEN',
+        entity: 'ProductionOrder',
+        details: JSON.stringify({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          adminId: adminUser?.id ?? actor?.userId ?? null,
+          adminUsername: adminUser?.username ?? null,
+          adminName: adminUser?.name ?? 'Administrador',
+          reason: cleanReason,
+          previousStatus,
+          newStatus,
+          reopenedStages,
+          reopenedAt: new Date().toISOString()
+        })
       }
     });
+
+    return updatedOrder;
   }, TRANSACTION_OPTIONS);
 };
 
@@ -1976,6 +2201,13 @@ export const exportAlegonDetallePalm = async (month?: string) => {
 export const updateOrder = async (id: number, orderData: any, actor?: ActorContext) => {
   ensureAdmin(actor);
 
+  if (isNaN(id) || id <= 0) {
+    const err: any = new Error('ID de orden inválido');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
   const {
     orderNumber, clientId, productId, plannedQty, unit, products,
     deliveryDate, machineIds, operatorsText, technicalSpec, colorOrders,
@@ -1983,12 +2215,52 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
     specifications, observations
   } = orderData;
 
+  const hasProductsPayload = Array.isArray(products) && products.length > 0;
+  const shouldTouchPrimaryProduct = products !== undefined || productId !== undefined || plannedQty !== undefined;
+  const firstProduct = hasProductsPayload ? products[0] : { productId, plannedQty };
+  const finalProductId = shouldTouchPrimaryProduct ? parseSafeInt(firstProduct?.productId ?? productId) : undefined;
+  const finalPlannedQty = shouldTouchPrimaryProduct ? normalizeQtyText(firstProduct?.plannedQty ?? plannedQty) : undefined;
+
+  if (finalPlannedQty !== undefined && finalPlannedQty !== null) {
+    const parsedQtyNum = parseFloat(String(finalPlannedQty).replace(',', '.'));
+    if (isNaN(parsedQtyNum) || !Number.isFinite(parsedQtyNum) || parsedQtyNum <= 0) {
+      const err: any = new Error('La cantidad planificada debe ser un número mayor a cero');
+      err.status = 400;
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  if (hasProductsPayload) {
+    for (const prod of products) {
+      if (!prod.productId) continue;
+      const pQty = parseFloat(String(prod.plannedQty ?? '').replace(',', '.'));
+      if (isNaN(pQty) || !Number.isFinite(pQty) || pQty <= 0) {
+        const err: any = new Error('La cantidad planificada de cada producto debe ser mayor a cero');
+        err.status = 400;
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+  }
+
   return await prisma.$transaction(async (tx) => {
-    const hasProductsPayload = Array.isArray(products) && products.length > 0;
-    const shouldTouchPrimaryProduct = products !== undefined || productId !== undefined || plannedQty !== undefined;
-    const firstProduct = hasProductsPayload ? products[0] : { productId, plannedQty };
-    const finalProductId = shouldTouchPrimaryProduct ? parseSafeInt(firstProduct?.productId ?? productId) : undefined;
-    const finalPlannedQty = shouldTouchPrimaryProduct ? normalizeQtyText(firstProduct?.plannedQty ?? plannedQty) : undefined;
+    await acquireOrderRowLock(tx, id);
+
+    const existingOrder = await tx.productionOrder.findUnique({ where: { id } });
+    if (!existingOrder) {
+      const err: any = new Error(`Orden con ID ${id} no encontrada`);
+      err.status = 404;
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (existingOrder.status === 'Finalizadas' || existingOrder.status === 'Entregadas') {
+      const err: any = new Error('La orden se encuentra finalizada y bloqueada. Un administrador debe reabrirla para poder editarla.');
+      err.status = 400;
+      err.statusCode = 400;
+      throw err;
+    }
 
     const dataToUpdate: any = {};
     if (orderNumber !== undefined) dataToUpdate.orderNumber = orderNumber;
@@ -2236,9 +2508,49 @@ export const getChecklists = async (orderId: number) => {
   });
 };
 
-export const saveChecklist = async (data: any) => {
+export const saveChecklist = async (data: any, actor?: ActorContext) => {
+  ensureProductionActor(actor);
+
   const { orderId, stage, operatorId, items } = data;
   const parsedOrderId = parseInt(orderId);
+  if (isNaN(parsedOrderId) || parsedOrderId <= 0) {
+    const err: any = new Error('ID de orden inválido');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const order = await prisma.productionOrder.findUnique({
+    where: { id: parsedOrderId },
+    include: { processes: true }
+  });
+
+  if (!order) {
+    const err: any = new Error(`Orden con ID ${parsedOrderId} no encontrada`);
+    err.status = 404;
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (order.status === 'Finalizadas' || order.status === 'Entregadas') {
+    const err: any = new Error('La orden se encuentra finalizada. Un administrador debe reabrirla para cargar checklists.');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  await validateMachineStageAuthorization(actor, String(stage || '').toUpperCase(), prisma);
+
+  if (normalizeRole(actor?.role) === 'MACHINE' && actor?.machineId) {
+    const isAssigned = order.machineId === actor.machineId || (order.processes || []).some((p: any) => p.machineId === actor.machineId);
+    if (!isAssigned) {
+      const err: any = new Error(`Acceso denegado: la orden #${order.orderNumber} no está asignada a su máquina`);
+      err.status = 403;
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+
   let finalOperatorId = operatorId ? parseInt(operatorId) : null;
 
   if (!finalOperatorId) {
@@ -2305,9 +2617,47 @@ export const saveQualityControl = async (data: any, actor?: ActorContext) => {
   ensureProductionActor(actor);
 
   const { orderId, stage, controlData } = data;
+  const parsedOrderId = parseInt(orderId);
+  if (isNaN(parsedOrderId)) {
+    const err: any = new Error('ID de orden invalido');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const order = await prisma.productionOrder.findUnique({
+    where: { id: parsedOrderId },
+    include: { processes: true }
+  });
+
+  if (!order) {
+    const err: any = new Error('Orden no encontrada');
+    err.status = 404;
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (order.status === 'Finalizadas' || order.status === 'Entregadas') {
+    const err: any = new Error('La orden se encuentra finalizada. Un administrador debe reabrirla para cargar controles de calidad.');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  await validateMachineStageAuthorization(actor, String(stage || '').toUpperCase(), prisma);
+
+  if (normalizeRole(actor?.role) === 'MACHINE' && actor?.machineId) {
+    const isAssigned = order.machineId === actor.machineId || (order.processes || []).some((p: any) => p.machineId === actor.machineId);
+    if (!isAssigned) {
+      const err: any = new Error(`Acceso denegado: la orden #${order.orderNumber} no está asignada a su máquina`);
+      err.status = 403;
+      err.statusCode = 403;
+      throw err;
+    }
+  }
 
   const existing = await prisma.qualityControl.findFirst({
-    where: { orderId: parseInt(orderId), stage }
+    where: { orderId: parsedOrderId, stage }
   });
 
   if (existing) {
@@ -2319,7 +2669,7 @@ export const saveQualityControl = async (data: any, actor?: ActorContext) => {
 
   return await prisma.qualityControl.create({
     data: {
-      orderId: parseInt(orderId),
+      orderId: parsedOrderId,
       stage,
       data: JSON.stringify(controlData)
     }
@@ -2348,20 +2698,58 @@ export const getProcessTimeLogs = async (orderId: number, stage?: string) => {
   });
 };
 
-export const saveProcessTimeLog = async (data: any) => {
-  const { orderId, stage, operatorId, description, date, startTime, endTime } = data;
+export const saveProcessTimeLog = async (data: any, actor?: ActorContext) => {
+  ensureProductionActor(actor);
 
-  if (!orderId || !stage || !startTime || !endTime) {
-    throw new Error('Faltan datos obligatorios para registrar tiempos');
+  const { orderId, stage, operatorId, description, date, startTime, endTime } = data;
+  const parsedOrderId = parseInt(orderId);
+
+  if (isNaN(parsedOrderId) || !stage || !startTime || !endTime) {
+    const err: any = new Error('Faltan datos obligatorios para registrar tiempos');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parentOrder = await prisma.productionOrder.findUnique({
+    where: { id: parsedOrderId },
+    include: { processes: true }
+  });
+  if (!parentOrder) {
+    const err: any = new Error('Orden no encontrada');
+    err.status = 404;
+    err.statusCode = 404;
+    throw err;
+  }
+  if (parentOrder.status === 'Finalizadas' || parentOrder.status === 'Entregadas') {
+    const err: any = new Error('La orden se encuentra finalizada. Un administrador debe reabrirla para registrar tiempos.');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  await validateMachineStageAuthorization(actor, String(stage || '').toUpperCase(), prisma);
+
+  if (normalizeRole(actor?.role) === 'MACHINE' && actor?.machineId) {
+    const isAssigned = parentOrder.machineId === actor.machineId || (parentOrder.processes || []).some((p: any) => p.machineId === actor.machineId);
+    if (!isAssigned) {
+      const err: any = new Error(`Acceso denegado: la orden #${parentOrder.orderNumber} no está asignada a su máquina`);
+      err.status = 403;
+      err.statusCode = 403;
+      throw err;
+    }
   }
 
   const process = await prisma.productionProcess.findFirst({
-    where: { orderId: parseInt(orderId), type: stage, status: { not: 'Planificada' } },
+    where: { orderId: parsedOrderId, type: stage, status: { not: 'Planificada' } },
     orderBy: { id: 'desc' }
   });
 
   if (!process) {
-    throw new Error('Primero debes registrar la etapa antes de cargar tiempos');
+    const err: any = new Error('Primero debes registrar la etapa antes de cargar tiempos');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
   }
 
   const [startHours = '0', startMinutes = '0'] = String(startTime).split(':');
@@ -2376,7 +2764,10 @@ export const saveProcessTimeLog = async (data: any) => {
     parsedStartH < 0 || parsedStartH > 23 || parsedEndH < 0 || parsedEndH > 23 ||
     parsedStartM < 0 || parsedStartM > 59 || parsedEndM < 0 || parsedEndM > 59
   ) {
-    throw new Error('Formato de hora invalido. Utilice formato 24 horas (HH:mm).');
+    const err: any = new Error('Formato de hora invalido. Utilice formato 24 horas (HH:mm).');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
   }
 
   const baseDate = parseDateOnlyToUTC(date);
@@ -2386,7 +2777,10 @@ export const saveProcessTimeLog = async (data: any) => {
   endDateTime.setUTCHours(parsedEndH, parsedEndM, 0, 0);
 
   if (endDateTime <= startDateTime) {
-    throw new Error('La hora de fin debe ser mayor a la hora de inicio');
+    const err: any = new Error('La hora de fin debe ser mayor a la hora de inicio');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
   }
 
   return await prisma.processTimeLog.create({
@@ -2435,9 +2829,34 @@ export const saveFinalInspection = async (data: any, actor?: ActorContext) => {
     signedOff
   } = data;
 
+  const parsedOrderId = parseInt(orderId);
+  if (isNaN(parsedOrderId)) {
+    const err: any = new Error('ID de orden invalido');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parentOrder = await prisma.productionOrder.findUnique({
+    where: { id: parsedOrderId },
+    select: { id: true, status: true }
+  });
+  if (!parentOrder) {
+    const err: any = new Error('Orden no encontrada');
+    err.status = 404;
+    err.statusCode = 404;
+    throw err;
+  }
+  if (parentOrder.status === 'Finalizadas' || parentOrder.status === 'Entregadas') {
+    const err: any = new Error('La orden se encuentra finalizada. Un administrador debe reabrirla para registrar inspecciones finales.');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
   return await prisma.finalInspection.create({
     data: {
-      orderId: parseInt(orderId),
+      orderId: parsedOrderId,
       inspectorUserId: actor?.userId || null,
       inspectorName,
       textOk: Boolean(textOk),
@@ -2458,7 +2877,17 @@ export const saveFinalInspection = async (data: any, actor?: ActorContext) => {
   });
 };
 
-export const registerConsumptions = async (orderId: number, data: any) => {
+export const registerConsumptions = async (orderId: number, data: any, actor?: ActorContext) => {
+  ensureProductionActor(actor);
+
+  const numOrderId = parseInt(String(orderId));
+  if (isNaN(numOrderId)) {
+    const err: any = new Error('ID de orden invalido');
+    err.status = 400;
+    err.statusCode = 400;
+    throw err;
+  }
+
   const { type } = data;
   const consumptions = Array.isArray(data?.consumptions) ? data.consumptions : [];
   const postedExchangeRate = parseExchangeRate(data?.exchangeRate);
@@ -2470,11 +2899,45 @@ export const registerConsumptions = async (orderId: number, data: any) => {
 
   return await prisma.$transaction(async (tx) => {
     // Acquire PostgreSQL row-level lock on order to serialize operations
-    await acquireOrderRowLock(tx, orderId);
+    await acquireOrderRowLock(tx, numOrderId);
 
-    const idempotencyScope = `consumption:${orderId}`;
-    const idempotencyKey = cleanIdempotencyKey ? `consumption:${orderId}:${cleanIdempotencyKey}` : null;
-    const currentPayloadHash = cleanIdempotencyKey ? computeConsumptionPayloadHash(orderId, data) : null;
+    const parentOrder = await tx.productionOrder.findUnique({
+      where: { id: numOrderId },
+      include: { processes: true }
+    });
+    if (!parentOrder) {
+      const err: any = new Error('Orden no encontrada');
+      err.status = 404;
+      err.statusCode = 404;
+      throw err;
+    }
+    if (parentOrder.status === 'Finalizadas' || parentOrder.status === 'Entregadas') {
+      const err: any = new Error('La orden se encuentra finalizada. Un administrador debe reabrirla para registrar consumos.');
+      err.status = 400;
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const stageMapping: Record<string, string> = { PRINTING: 'IMPRESION', LAMINATION: 'LAMINACION', REFILADO: 'REFILADO', CONFECCION: 'CONFECCION' };
+    const normalizedStage = stageMapping[String(type).toUpperCase()] || String(type).toUpperCase();
+
+    if (normalizedStage && ['IMPRESION', 'LAMINACION', 'REFILADO', 'CONFECCION'].includes(normalizedStage)) {
+      await validateMachineStageAuthorization(actor, normalizedStage, tx);
+    }
+
+    if (normalizeRole(actor?.role) === 'MACHINE' && actor?.machineId) {
+      const isAssigned = parentOrder.machineId === actor.machineId || (parentOrder.processes || []).some((p: any) => p.machineId === actor.machineId);
+      if (!isAssigned) {
+        const err: any = new Error(`Acceso denegado: la orden #${parentOrder.orderNumber} no está asignada a su máquina`);
+        err.status = 403;
+        err.statusCode = 403;
+        throw err;
+      }
+    }
+
+    const idempotencyScope = `consumption:${numOrderId}`;
+    const idempotencyKey = cleanIdempotencyKey ? `consumption:${numOrderId}:${cleanIdempotencyKey}` : null;
+    const currentPayloadHash = cleanIdempotencyKey ? computeConsumptionPayloadHash(numOrderId, data) : null;
 
     if (idempotencyKey && currentPayloadHash) {
       const existingRecord = await getIdempotencyRecord(tx, idempotencyKey);
@@ -2501,7 +2964,7 @@ export const registerConsumptions = async (orderId: number, data: any) => {
       const processTypeMap: Record<string, string> = { PRINTING: 'IMPRESION', LAMINATION: 'LAMINACION', REFILADO: 'REFILADO' };
       const procType = processTypeMap[type] || type;
       const process = await tx.productionProcess.findFirst({
-        where: { orderId, type: procType, status: { not: 'Planificada' } },
+        where: { orderId: numOrderId, type: procType, status: { not: 'Planificada' } },
         orderBy: { id: 'desc' }
       });
       if (process) {
@@ -2548,7 +3011,7 @@ export const registerConsumptions = async (orderId: number, data: any) => {
         const colorOrderId = parseSafeInt(cons.colorId);
         if (colorOrderId) {
           const colorOrder = await tx.colorOrder.findFirst({
-            where: { id: colorOrderId, orderId }
+            where: { id: colorOrderId, orderId: numOrderId }
           });
 
           if (colorOrder) {
@@ -2571,7 +3034,7 @@ export const registerConsumptions = async (orderId: number, data: any) => {
 
         // Upsert Consumption record
         const existingCons = await tx.consumption.findFirst({
-          where: { orderId, supplyId }
+          where: { orderId: numOrderId, supplyId }
         });
 
         if (existingCons) {
@@ -2590,7 +3053,7 @@ export const registerConsumptions = async (orderId: number, data: any) => {
         } else {
           await tx.consumption.create({
             data: {
-              orderId,
+              orderId: numOrderId,
               supplyId,
               lotNumber: cons.lotNumber || null,
               plannedQty: cons.plannedQty ? parseFloat(cons.plannedQty) : 0,
@@ -2619,7 +3082,7 @@ export const registerConsumptions = async (orderId: number, data: any) => {
             data: {
               stockActual: currentStock.stockActual - stockQty,
               lastUpdate: new Date(),
-              updateSource: `${isReturn ? 'Devolucion' : 'Consumo'} Orden #${orderId}`
+              updateSource: `${isReturn ? 'Devolucion' : 'Consumo'} Orden #${numOrderId}`
             }
           });
 
@@ -2627,8 +3090,8 @@ export const registerConsumptions = async (orderId: number, data: any) => {
           await tx.stockMovement.create({
             data: {
               type: isReturn ? 'Devolucion Produccion' : 'Consumo Produccion',
-              source: `Orden #${orderId}`,
-              orderId,
+              source: `Orden #${numOrderId}`,
+              orderId: numOrderId,
               itemType: 'INSUMO',
               supplyId,
               qty: Math.abs(stockQty),

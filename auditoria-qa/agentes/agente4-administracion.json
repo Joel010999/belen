@@ -1,0 +1,737 @@
+{
+  "agent": "AGENTE 4 — ADMINISTRACIÓN",
+  "executedAt": "2026-11-18T16:22:39Z",
+  "environment": {
+    "frontendUrl": "http://localhost:5173",
+    "backendUrl": "http://localhost:3001/api",
+    "databaseSchema": "silcar_qa_audit",
+    "browser": "Playwright Chromium (channel: chrome, headless: true)",
+    "credentialsUsed": "admin / qa123456"
+  },
+  "modules": [
+    "Dashboard (/)",
+    "Gestión de Stock Operativo (/stock)",
+    "Cotización USD / BCRA (/api/exchange-rate/usd-official)",
+    "Importación y Exportación (/transferencia y endpoints CSV/Alegón)",
+    "Rentabilidad y Costos (/costos)",
+    "Auditoría del Sistema (/auditoria)",
+    "Gestión de Usuarios y Configuraciones Administrativas"
+  ],
+  "testedFeatures": [
+    "Login UI/API como ADMIN y carga del Dashboard (/) sin errores de consola/red",
+    "Comparación de tarjetas KPI del Dashboard vs respuesta de GET /api/orders/stats, /api/orders, /api/products y /api/supplies",
+    "Listado de productos e insumos en /stock, formato de fechas DD/MM/AAAA, filtros por categoría y búsqueda por código",
+    "Actualización válida e inválida de precios (PUT /api/stock/price) desde UI y API + verificación de persistencia al recargar",
+    "Actualización válida e inválida de stock mínimo (PUT /api/stock/config) desde UI y API (incluyendo 0, negativo, texto y campos faltantes) + persistencia al recargar",
+    "Exportación CSV de stock desde botón en /stock",
+    "Consulta GET y actualización manual PUT en /api/exchange-rate/usd-official con valores válidos e inválidos (0, negativo, NaN, null, vacío, texto con sufijo) + persistencia en GET posterior",
+    "Exportaciones CSV vía API y botones UI en /transferencia: clients, stock, products (Exportar Precios), orders (/orders/export-csv) y Alegón (Factura_palm.txt, Detalle_palm.txt) verificando HTTP 200, cabeceras, UTF-8/BOM y formato de fechas",
+    "Importación CSV en POST /api/import/upload (UI y API): archivo CLIENTE mínimo válido descartable, archivo vacío, archivo malformado, sin archivo, tipo inválido y sin userId",
+    "Carga de Rentabilidad y Costos (/costos y GET /api/orders/stats/costs) tanto en estado vacío como con orden con consumos reales, validando fechas dd/MM/yyyy y ausencia de NaN/Infinity/undefined",
+    "Listado de logs en /auditoria, búsqueda/filtrado, formato fecha/hora 24h, verificación de registro de acciones administrativas, exportación CSV (/api/audit/export) y presencia/cancelación segura del flujo 'Vaciar'",
+    "Verificación de rutas administrativas faltantes/huérfanas (MachinesView.tsx, OperatorsView.tsx, QualityControl.tsx, /api/users, POST /api/machines, POST /api/operators, PUT /api/auth/change-password y botón de campana en header)"
+  ],
+  "untestedFeatures": [
+    {
+      "feature": "Confirmación destructiva de vaciado de auditoría (DELETE /api/audit)",
+      "reason": "Excluido deliberadamente por instrucción del Coordinador para no eliminar registros auditados por agentes en paralelo. Se verificó la presencia del botón 'Vaciar' y el disparo del diálogo window.confirm() cancelándolo de forma segura (sin emitir DELETE)."
+    },
+    {
+      "feature": "Ejecución en vivo de importación tipo STOCK (POST /api/import/upload con type=STOCK)",
+      "reason": "Al auditar backend/src/services/importService.ts:183 se detectó que ejecuta prisma.currentStock.updateMany({ data: { stockActual: 0 } }) antes de validar las filas; no se ejecutó contra silcar_qa_audit para evitar poner en cero el stock compartido con otros agentes paralelos."
+    },
+    {
+      "feature": "Cambio exitoso de contraseña de admin vía PUT /api/auth/change-password",
+      "reason": "Se validaron los rechazos HTTP 401 (contraseña actual incorrecta) y HTTP 400 (nueva contraseña < 8 caracteres), pero no se cambió la contraseña real de 'admin' ('qa123456') para no invalidar las sesiones de los demás agentes en paralelo."
+    }
+  ],
+  "summary": {
+    "total": 35,
+    "passed": 17,
+    "failed": 18
+  },
+  "tests": [
+    {
+      "id": "A4-T01",
+      "module": "Dashboard (/)",
+      "name": "Carga inicial de Dashboard como ADMIN sin errores de consola/red",
+      "status": "PASSED",
+      "actual": "Login exitoso, renderizado completo de Panel de Control y 11 tarjetas KPI + tabla de órdenes recientes sin pageErrors ni respuestas >=400.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-dashboard.png"
+    },
+    {
+      "id": "A4-T02",
+      "module": "Dashboard (/)",
+      "name": "Consistencia entre KPIs de Dashboard UI y GET /api/orders/stats",
+      "status": "FAILED",
+      "expected": "Contadores de Dashboard UI consistentes con /api/orders/stats y unidad coherente en Stock Operativo.",
+      "actual": "GET /api/orders/stats devolvió openOrders=2 y pendingControl=1, mientras Dashboard UI mostró Ordenes Activas=3 y Pend. Control=0 (recalculados localmente). Además, Stock Operativo sumó 750 Metros + 860 kg = '1610 kg'.",
+      "findingId": "A4-F09",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-dashboard.png"
+    },
+    {
+      "id": "A4-T03",
+      "module": "Dashboard (/)",
+      "name": "Accesos rápidos / navegación desde tabla 'Ordenes Recientes'",
+      "status": "FAILED",
+      "expected": "Filas de órdenes recientes clickeables o botones de acceso rápido hacia el detalle de orden.",
+      "actual": "Las filas <tr> de Ordenes Recientes no poseen <Link> ni onClick (hasLink=false, cursor=auto); no existen accesos rápidos en el Dashboard.",
+      "findingId": "A4-F09",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-dashboard.png"
+    },
+    {
+      "id": "A4-T04",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Listado de productos e insumos y formato de fecha DD/MM/AAAA en /stock",
+      "status": "PASSED",
+      "actual": "Se listaron los 7 artículos (2 productos + 5 insumos) con todas las fechas en formato estricto DD/MM/AAAA (18/11/2026).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-list.png"
+    },
+    {
+      "id": "A4-T05",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Búsqueda por código/nombre en /stock",
+      "status": "PASSED",
+      "actual": "Buscar 'TIN-NG' filtró correctamente la tabla a 1 fila coincidente (Tinta Negra Flexo)."
+    },
+    {
+      "id": "A4-T06",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Filtro por categoría en /stock (PRODUCTO / INSUMO / MATERIAL)",
+      "status": "FAILED",
+      "expected": "Seleccionar 'Insumos' debe listar los insumos existentes (TINTA, ADHESIVO, SOLVENTE).",
+      "actual": "PRODUCTO devolvió 2 filas, pero INSUMO devolvió 0 filas y MATERIAL 0 filas, porque los insumos se muestran con category=supply.type ('TINTA', 'ADHESIVO', 'SOLVENTE') y el filtro compara igualdad exacta contra 'INSUMO'.",
+      "findingId": "A4-F06",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-filter-insumo-broken.png"
+    },
+    {
+      "id": "A4-T07",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Actualización válida de precio (PUT /api/stock/price) y persistencia al recargar",
+      "status": "PASSED",
+      "actual": "Cambio de precio de TIN-NG a 88.50 vía UI devolvió HTTP 200 y persistió como 88.5 tras recargar /stock (luego restaurado a 7.2). También acepta precio 0 y 19.75 vía API."
+    },
+    {
+      "id": "A4-T08",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Rechazo de precio negativo y texto puro en PUT /api/stock/price (API)",
+      "status": "PASSED",
+      "actual": "price=-25 y price='abc' devolvieron HTTP 400 ('El precio debe ser cero o mayor'); sin productId/supplyId devolvió HTTP 400 ('Debe indicar producto o insumo')."
+    },
+    {
+      "id": "A4-T09",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Manejo de precio negativo en UI, sufijo alfanumérico y productId inexistente en PUT /api/stock/price",
+      "status": "FAILED",
+      "expected": "Tras error 400 el input UI debe revertirse al valor persistido; '42.5abc' debe rechazarse con 400; ID inexistente debe retornar 404 limpio.",
+      "actual": "En UI el input quedó mostrando '-15' tras el alert de error 400; '42.5abc' fue aceptado con HTTP 200 (guardado como 42.5); productId=9999999 devolvió HTTP 500 filtrando stack trace de Prisma y ruta de archivo.",
+      "findingId": "A4-F14",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-price-negative-ui.png"
+    },
+    {
+      "id": "A4-T10",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Validación de stock mínimo negativo, texto inválido y campos faltantes en PUT /api/stock/config",
+      "status": "FAILED",
+      "expected": "Rechazar minStock negativo, texto 'abc' o sin ID con HTTP 400 sin filtrar errores internos.",
+      "actual": "minStock=-50 (API) y -25 (UI) fueron ACEPTADOS con HTTP 200 y guardados en BD; minStock='abc' y falta de productId/supplyId devolvieron HTTP 500 exponiendo ruta C:\\Renderbyte\\Silcar\\backend\\dist\\index.js y query Prisma.",
+      "findingId": "A4-F05",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-minstock-negative-ui.png"
+    },
+    {
+      "id": "A4-T11",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Persistencia visual de minStock = 0 al recargar /stock",
+      "status": "FAILED",
+      "expected": "Al configurar minStock=0 y recargar la página, el input debe mostrar 0.",
+      "actual": "PostgreSQL guardó minStock=0, pero tras recargar /stock el input volvió a mostrar '100' debido a `s.stock?.minStock || 100` en StockView.tsx.",
+      "findingId": "A4-F10",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-reload-minstock-zero.png"
+    },
+    {
+      "id": "A4-T12",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "name": "Descarga CSV desde botón Exportar en /stock",
+      "status": "PASSED",
+      "actual": "Clic en 'Exportar' descargó correctamente 'stock_silcar.csv'."
+    },
+    {
+      "id": "A4-T13",
+      "module": "Cotización USD / BCRA",
+      "name": "Consulta GET /api/exchange-rate/usd-official",
+      "status": "PASSED",
+      "actual": "HTTP 200 con { rate: 1552, source: 'BCRA', date: '2026-11-17' }."
+    },
+    {
+      "id": "A4-T14",
+      "module": "Cotización USD / BCRA",
+      "name": "Rechazo de valores <= 0 / NaN / null / vacío en PUT /api/exchange-rate/usd-official",
+      "status": "PASSED",
+      "actual": "rate=0, -120, 'abc', null y '' devolvieron HTTP 400 ('La cotizacion debe ser un numero mayor a cero')."
+    },
+    {
+      "id": "A4-T15",
+      "module": "Cotización USD / BCRA",
+      "name": "Persistencia de cotización manual PUT /api/exchange-rate/usd-official y rechazo de sufijo basura",
+      "status": "FAILED",
+      "expected": "Tras guardar cotización manual 1357.89, GET posterior debe respetar el valor manual (o marcar prioridad) y '1234abc' debe rechazarse con 400.",
+      "actual": "PUT { rate: 1357.89 } respondió 200 (source: MANUAL), pero el GET inmediato devolvió 1552 (source: BCRA) sobrescribiendo la BD. Además, '1234abc' fue aceptado con HTTP 200 (guardado como 1234). No existe UI que invoque este PUT.",
+      "findingId": "A4-F03"
+    },
+    {
+      "id": "A4-T16",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Exportación CSV de clientes (GET /api/export/clients y botón UI)",
+      "status": "PASSED",
+      "actual": "HTTP 200, Content-Type text/csv; charset=utf-8, BOM UTF-8 presente, descarga 'clientes_silcar.csv'. (Observación menor en A4-F16: columnas Dirección y CUIT siempre vacías)."
+    },
+    {
+      "id": "A4-T17",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Exportación CSV de stock (GET /api/export/stock y botón UI)",
+      "status": "PASSED",
+      "actual": "HTTP 200, UTF-8 con BOM, cabeceras correctas, fechas en formato argentino DD/MM/AAAA HH:mm ('18/11/2026, 13:05'), descarga 'stock_silcar.csv'."
+    },
+    {
+      "id": "A4-T18",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Exportación CSV de productos/precios (GET /api/export/products y botón 'Exportar Precios')",
+      "status": "FAILED",
+      "expected": "El CSV 'productos_precios_silcar.csv' descargado desde 'Exportar Precios' debe incluir la columna de precios.",
+      "actual": "HTTP 200 con UTF-8 BOM, pero las cabeceras son únicamente 'Tipo;Código;Nombre;Descripción;Unidad;Stock': la columna Precio falta por completo.",
+      "findingId": "A4-F04",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-transferencia.png"
+    },
+    {
+      "id": "A4-T19",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Exportación CSV de órdenes (GET /api/orders/export-csv)",
+      "status": "PASSED",
+      "actual": "HTTP 200, Content-Type text/csv; charset=utf-8, UTF-8 BOM presente, 75 columnas con fechas en formato argentino DD/MM/AAAA ('18/11/2026')."
+    },
+    {
+      "id": "A4-T20",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Exportación Alegón Factura_palm.txt (GET /api/orders/export-alegon/factura y botón UI)",
+      "status": "PASSED",
+      "actual": "HTTP 200, text/plain; charset=utf-8, sin encabezados, formato NOTP,18/11/2026,0,QA-BASE-001,CLI-01,0,0,0. Descarga UI funcional. (Nota menor: formatPalmDate no agrega cero a la izquierda en días/meses < 10)."
+    },
+    {
+      "id": "A4-T21",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Exportación Alegón Detalle_palm.txt (GET /api/orders/export-alegon/detalle y botón UI)",
+      "status": "FAILED",
+      "expected": "Las cantidades planificadas/producidas deben exportarse fielmente (ej. 1500, 1000, 500, 100).",
+      "actual": "formatPalmNumber aplica .replace(/\\.?0+$/, '') a enteros, truncando todos los ceros finales: 1500 se exportó como '15', 1000 como '1', 500 como '5' y 100 como '1'.",
+      "findingId": "A4-F02",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-transferencia.png"
+    },
+    {
+      "id": "A4-T22",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Importación CSV descartable mínima válida (CLIENTE) vía UI (/transferencia)",
+      "status": "PASSED",
+      "actual": "HTTP 200, Resultado: CLIENTE (Leídos: 1, Nuevos: 1, Actualiz.: 0, Errores: 0) y cliente 'QA-A4-TMP01' persistido en GET /api/clients.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-import-valid.png"
+    },
+    {
+      "id": "A4-T23",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Importación CSV con archivo vacío y CSV malformado sin punto y coma",
+      "status": "FAILED",
+      "expected": "Reportar error o advertencia clara de archivo vacío / formato inválido.",
+      "actual": "Ambos devolvieron HTTP 200, status='EXITOSO' y errorCount=0 con ícono de éxito verde en UI (archivo vacío: Leídos 0; malformado: Leídos 2, Nuevos 0, Errores 0).",
+      "findingId": "A4-F11",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-import-malformed.png"
+    },
+    {
+      "id": "A4-T24",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Validación de ausencia de archivo y tipo de entidad inválido en POST /api/import/upload",
+      "status": "PASSED",
+      "actual": "Sin archivo devolvió HTTP 400 ('No file uploaded'); type='INVALIDO' devolvió HTTP 400 ('Entity type not supported yet')."
+    },
+    {
+      "id": "A4-T25",
+      "module": "Importación y Exportación (/transferencia)",
+      "name": "Resiliencia de POST /api/import/upload omitiendo userId en body",
+      "status": "FAILED",
+      "expected": "Usar req.user.userId del token autenticado o retornar HTTP 400 sin afectar la disponibilidad del servidor.",
+      "actual": "CRÍTICO: Provocó UnhandledPromiseRejection en prisma.importLog.create({ userId: NaN }) dentro de stream .on('end', async () => ...) matando el proceso Node.js en localhost:3001 (ECONNRESET / exit code 1).",
+      "findingId": "A4-F01"
+    },
+    {
+      "id": "A4-T26",
+      "module": "Rentabilidad y Costos (/costos)",
+      "name": "Carga de /api/orders/stats/costs y /costos UI (estado vacío y con consumos reales)",
+      "status": "PASSED",
+      "actual": "HTTP 200; renderizado correcto en estado vacío y con orden QA-A6-RBAC-65467 (fecha '18/11/2026' en dd/MM/yyyy, Total Consumido '2.00 kg', Costo '$ 18.003' / 'US$ 11,60 base', sin NaN/Infinity/undefined).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-costos-with-data.png"
+    },
+    {
+      "id": "A4-T27",
+      "module": "Rentabilidad y Costos (/costos)",
+      "name": "Coherencia matemática de Desviación Global y columna Diferencia cuando plannedKg=0 y realKg>0",
+      "status": "FAILED",
+      "expected": "Mostrar 'N/A' o 'Sin plan' cuando plannedKg=0 y hay consumo real.",
+      "actual": "Muestra en rojo '0.00%' con flecha hacia arriba y '(2.00 kg de más)' en el KPI, y '+0.0%' en la fila de tabla.",
+      "findingId": "A4-F15",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-costos-with-data.png"
+    },
+    {
+      "id": "A4-T28",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "name": "Listado de logs en /auditoria y formato fecha/hora 24h (dd/MM/yyyy HH:mm:ss)",
+      "status": "PASSED",
+      "actual": "Tabla cargó 140 registros; 100% de las fechas cumplen formato 24h estricto dd/MM/yyyy HH:mm:ss sin AM/PM.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-auditoria.png"
+    },
+    {
+      "id": "A4-T29",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "name": "Búsqueda/filtrado en /auditoria y estado sin coincidencias",
+      "status": "PASSED",
+      "actual": "Buscar 'CREATE' filtró a 125 filas; buscar 'NO_EXISTE_XYZ_999' mostró mensaje vacío adecuado. (Observación menor en A4-F17: no busca por userStr/'Sistema')."
+    },
+    {
+      "id": "A4-T30",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "name": "Atribución de usuario en logs de acciones administrativas (precios, stock mínimo, cotización USD)",
+      "status": "FAILED",
+      "expected": "Las mutaciones ejecutadas por 'admin' deben registrarse con su userId/username real en SystemAuditLog.",
+      "actual": "Todos los registros de Supply (precio), CurrentStock (minStock) y SystemSetting (USD) quedaron con userId=null ('Sistema'). Además, prisma.ts copia operatorId en userId para tablas de planta.",
+      "findingId": "A4-F07",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-auditoria.png"
+    },
+    {
+      "id": "A4-T31",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "name": "Exportación CSV de auditoría (GET /api/audit/export y botón UI) y formato de fecha argentino",
+      "status": "FAILED",
+      "expected": "HTTP 200, UTF-8 BOM y fechas en formato argentino DD/MM/AAAA HH:mm:ss (hora ART).",
+      "actual": "HTTP 200 y UTF-8 BOM presentes (descarga 'auditoria_silcar_2026_11.csv'), pero la columna Fecha exporta ISO 8601 UTC ('2026-11-18T16:16:43.277Z', +3h respecto a ART).",
+      "findingId": "A4-F12"
+    },
+    {
+      "id": "A4-T32",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "name": "Presencia de botón 'Vaciar' y cancelación segura sin ejecutar DELETE /api/audit",
+      "status": "PASSED",
+      "actual": "Botón 'Vaciar' presente; al hacer clic disparó window.confirm con mensaje de advertencia; al cancelar (dismiss) NO se envió DELETE /api/audit y permanecieron los 140 registros intactos."
+    },
+    {
+      "id": "A4-T33",
+      "module": "Gestión de Usuarios y Configuraciones",
+      "name": "Verificación de vistas y endpoints de gestión de Usuarios, Máquinas y Operarios",
+      "status": "FAILED",
+      "expected": "Módulos administrativos accesibles desde Sidebar/App.tsx con CRUD funcional o sin vistas huérfanas incompletas.",
+      "actual": "MachinesView.tsx, OperatorsView.tsx y QualityControl.tsx son código huérfano no montado en App.tsx ni en Sidebar.tsx (sus botones de alta no tienen onClick). /machines, /operators y /users redirigen a '/'. Backend devuelve 404 en GET /api/users, POST /api/machines y POST /api/operators.",
+      "findingId": "A4-F13",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-dashboard.png"
+    },
+    {
+      "id": "A4-T34",
+      "module": "Gestión de Usuarios y Configuraciones",
+      "name": "Flujo UI y API de cambio de contraseña (/change-password y PUT /api/auth/change-password)",
+      "status": "FAILED",
+      "expected": "Flujo UI accesible para cambio de contraseña conectado a PUT /api/auth/change-password.",
+      "actual": "Backend valida correctamente PUT /api/auth/change-password (401 con clave actual inválida, 400 con clave <8 chars), pero NO existe pantalla ni ruta UI (/change-password redirige a '/').",
+      "findingId": "A4-F13"
+    },
+    {
+      "id": "A4-T35",
+      "module": "Gestión de Usuarios y Configuraciones",
+      "name": "Verificación visual y controles de Header (ícono Bell) y tabla de /stock",
+      "status": "FAILED",
+      "expected": "Controles interactivos con manejador funcional y alineación visual consistente.",
+      "actual": "El ícono <Bell> en Layout.tsx:85 tiene cursor:pointer pero no es botón ni posee onClick. En /stock la columna ARTÍCULO está alineada a la derecha bajo un encabezado izquierdo y el placeholder del buscador se recorta ('Buscar por código o noml').",
+      "findingId": "A4-F16",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-list.png"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A4-F01",
+      "severity": "CRITICO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Importación y Exportación (/transferencia)",
+      "title": "POST /api/import/upload sin userId provoca caída total del servidor backend (DoS por UnhandledPromiseRejection)",
+      "description": "importController.ts lee parseInt(req.body.userId) en lugar de usar req.user.userId del JWT verificado. Cuando userId no se envía o no es numérico, se pasa NaN a prisma.importLog.create() dentro del listener asíncrono .on('end', async () => { ... }) en importService.ts, el cual carece de try/catch y nunca invoca reject(). Esto dispara una UnhandledPromiseRejection que mata el proceso completo de Node.js.",
+      "reproductionSteps": [
+        "Autenticarse como ADMIN (POST /api/auth/login).",
+        "Enviar POST /api/import/upload con multipart/form-data incluyendo un archivo CSV válido y type='CLIENTE', omitiendo el campo userId.",
+        "Observar la respuesta del servidor y el estado del puerto 3001."
+      ],
+      "expectedResult": "El backend debe tomar el userId desde req.user.userId (token autenticado) o responder HTTP 400 controlado sin tumbar el proceso.",
+      "actualResult": "La petición se cortó con Error: read ECONNRESET y el proceso Node.js del backend terminó con exit code 1 (confirmado en logs del servidor: UnhandledPromiseRejection en backend/dist/services/importService.js:59). Además, frontend/src/pages/ImportCSV.tsx:23 hardcodea formData.append('userId', '1').",
+      "affectedFiles": [
+        "backend/src/controllers/importController.ts:7-16",
+        "backend/src/services/importService.ts:26-70",
+        "backend/src/services/importService.ts:84-164",
+        "backend/src/services/importService.ts:178-248",
+        "frontend/src/pages/ImportCSV.tsx:23"
+      ],
+      "affectedEndpoint": "POST /api/import/upload",
+      "screenshot": null
+    },
+    {
+      "id": "A4-F02",
+      "severity": "CRITICO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Importación y Exportación (/transferencia)",
+      "title": "Corrupción de cantidades en exportación Alegón Detalle_palm.txt (se eliminan todos los ceros finales de enteros)",
+      "description": "La función formatPalmNumber en backend/src/services/orderService.ts:2005-2009 aplica fixed.replace(/\\.?0+$/, '') incluso cuando fixed es un número entero sin punto decimal. Como '\\.?' hace opcional el punto, la expresión regular borra todos los ceros a la derecha de cualquier entero múltiplo de 10 (1000 -> 1, 1500 -> 15, 500 -> 5, 100 -> 1), corrompiendo por órdenes de magnitud las cantidades exportadas al ERP Alegón.",
+      "reproductionSteps": [
+        "Tener órdenes con cantidades enteras terminadas en cero (en silcar_qa_audit: QA-BASE-001=1500, QA-A3-305754=100, QA-A1-001-6350=1000 y 500).",
+        "Ejecutar GET /api/orders/export-alegon/detalle (o descargar Detalle_palm.txt en /transferencia).",
+        "Inspeccionar la 4ª columna de cada línea."
+      ],
+      "expectedResult": "Las líneas deben exportar 1500, 100, 1000 y 500 respectivamente.",
+      "actualResult": "El archivo exportó literalmente: 'P,QA-BASE-001,PRD-01,15,0,21,1,0', 'P,QA-A3-305754,PRD-01,1,0,21,1,0', 'P,QA-A1-001-6350,PRD-01,1,0,21,1,0' y 'P,QA-A1-001-6350,PRD-02,5,0,21,1,0'.",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts:2005-2009",
+        "backend/src/services/orderService.ts:2050-2100"
+      ],
+      "affectedEndpoint": "GET /api/orders/export-alegon/detalle",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-transferencia.png"
+    },
+    {
+      "id": "A4-F03",
+      "severity": "ALTO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Cotización USD / BCRA",
+      "title": "La cotización manual guardada vía PUT /api/exchange-rate/usd-official es sobrescrita inmediatamente por BCRA en el siguiente GET y no tiene UI",
+      "description": "getCurrentUsdExchangeRate() en exchangeRateService.ts siempre intenta consultar primero la API externa del BCRA y, si responde, sobrescribe SystemSetting con source='BCRA'. Así, cualquier cotización manual guardada por el administrador mediante PUT es destruida en la siguiente consulta GET. Adicionalmente, ningún componente del frontend invoca PUT /api/exchange-rate/usd-official, y parseExchangeRate() usa parseFloat permitiendo sufijos inválidos como '1234abc'.",
+      "reproductionSteps": [
+        "Enviar PUT /api/exchange-rate/usd-official con { \"rate\": 1357.89 } como ADMIN -> devuelve 200 { rate: 1357.89, source: 'MANUAL', date: '2026-11-18' }.",
+        "Inmediatamente enviar GET /api/exchange-rate/usd-official.",
+        "También enviar PUT con { \"rate\": \"1234abc\" }."
+      ],
+      "expectedResult": "La cotización manual configurada por el administrador debe mantenerse vigente hasta que se actualice o expire según política definida; '1234abc' debe ser rechazado con HTTP 400; debe existir interfaz para guardarla.",
+      "actualResult": "El GET inmediato devolvió { rate: 1552, source: 'BCRA', date: '2026-11-17' } y sobrescribió los 3 registros de SystemSetting en la BD. PUT con '1234abc' devolvió HTTP 200 guardando 1234.",
+      "affectedFiles": [
+        "backend/src/services/exchangeRateService.ts:21-26",
+        "backend/src/services/exchangeRateService.ts:103-109",
+        "backend/src/index.ts:89-103",
+        "frontend/src/components/OrderConsumptions.tsx:44-58"
+      ],
+      "affectedEndpoint": "GET/PUT /api/exchange-rate/usd-official",
+      "screenshot": null
+    },
+    {
+      "id": "A4-F04",
+      "severity": "ALTO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Importación y Exportación (/transferencia)",
+      "title": "El botón 'Exportar Precios' (GET /api/export/products -> productos_precios_silcar.csv) omite completamente la columna Precio",
+      "description": "En /transferencia la tarjeta 'Exportar Precios' descarga el archivo 'productos_precios_silcar.csv' desde /api/export/products, pero exportProductsCSV() no incluye el campo price de productos ni de insumos en las cabeceras ni en las filas.",
+      "reproductionSteps": [
+        "Ir a /transferencia como ADMIN y pulsar 'Exportar CSV' en la tarjeta 'Exportar Precios' (o llamar a GET /api/export/products).",
+        "Abrir el archivo 'productos_precios_silcar.csv'."
+      ],
+      "expectedResult": "El archivo debe contener la columna de Precio (USD) junto con los datos del artículo.",
+      "actualResult": "Header real: 'Tipo;Código;Nombre;Descripción;Unidad;Stock'. Fila ejemplo: '\"PRODUCTO\";\"PRD-01\";\"Bolsa BOPP Cristal 20x30\";\"\";\"Metros\";\"500\"'. Sin precio.",
+      "affectedFiles": [
+        "backend/src/services/exportService.ts:51-80",
+        "backend/src/controllers/exportController.ts:31-38",
+        "frontend/src/pages/ImportCSV.tsx:48-64"
+      ],
+      "affectedEndpoint": "GET /api/export/products",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-transferencia.png"
+    },
+    {
+      "id": "A4-F05",
+      "severity": "ALTO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "title": "PUT /api/stock/config acepta stock mínimo negativo y devuelve HTTP 500 con fuga de stack trace Prisma ante datos inválidos",
+      "description": "El endpoint PUT /api/stock/config no valida que minStock sea un número finito >= 0 ni valida la presencia de productId/supplyId. Acepta y persiste números negativos (como -50 o -25 desde la UI). Cuando recibe texto ('abc') o faltan IDs, falla en Prisma devolviendo HTTP 500 con el mensaje interno completo incluyendo rutas de archivos del servidor. Lo mismo ocurre en PUT /api/stock/price con un ID inexistente.",
+      "reproductionSteps": [
+        "En /stock ingresar '-25' en el campo Stock Mínimo de TIN-NG y sacar foco (blur), o llamar PUT /api/stock/config con minStock=-50.",
+        "Llamar PUT /api/stock/config con minStock='abc', y otra llamada sin productId ni supplyId.",
+        "Llamar PUT /api/stock/price con productId=9999999 y price=10."
+      ],
+      "expectedResult": "Rechazar minStock negativo o texto con HTTP 400 y mensaje amigable; ID inexistente con HTTP 404 sin exponer stack traces ni rutas locales.",
+      "actualResult": "minStock=-50 (API) y -25 (UI) devolvieron HTTP 200 y se persistieron en BD. minStock='abc', falta de IDs y productId=9999999 devolvieron HTTP 500 exponiendo 'C:\\Renderbyte\\Silcar\\backend\\dist\\index.js' y la estructura completa de queries Prisma.",
+      "affectedFiles": [
+        "backend/src/index.ts:105-155",
+        "frontend/src/pages/StockView.tsx:57-70"
+      ],
+      "affectedEndpoint": "PUT /api/stock/config, PUT /api/stock/price",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-minstock-negative-ui.png"
+    },
+    {
+      "id": "A4-F06",
+      "severity": "ALTO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "title": "Filtro por categoría 'Insumos' y 'Materia Prima' en /stock devuelve 0 resultados con insumos activos",
+      "description": "StockView.tsx asigna `category: s.type || 'INSUMO'` a cada insumo. Como los insumos reales poseen tipos específicos ('TINTA', 'ADHESIVO', 'SOLVENTE'), nunca coinciden con la comparación exacta `item.category === filterCategory` cuando el usuario selecciona 'INSUMO' ('Insumos') o 'MATERIAL' ('Materia Prima') en el selector.",
+      "reproductionSteps": [
+        "Ingresar a /stock como ADMIN (se listan 7 artículos: 2 PRODUCTO y 5 insumos de tipo TINTA, ADHESIVO y SOLVENTE).",
+        "Seleccionar 'Insumos' en el desplegable de categorías."
+      ],
+      "expectedResult": "La tabla debe mostrar los 5 insumos activos.",
+      "actualResult": "La tabla queda vacía mostrando 'No se encontraron artículos con los filtros seleccionados.' (0 filas para INSUMO y 0 para MATERIAL).",
+      "affectedFiles": [
+        "frontend/src/pages/StockView.tsx:43-46",
+        "frontend/src/pages/StockView.tsx:86-91",
+        "frontend/src/pages/StockView.tsx:114-124"
+      ],
+      "affectedEndpoint": "UI /stock",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-filter-insumo-broken.png"
+    },
+    {
+      "id": "A4-F07",
+      "severity": "ALTO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "title": "Auditoría pierde identidad del usuario autenticado (registra 'Sistema') y confunde operatorId con userId",
+      "description": "El middleware global de Prisma en backend/src/lib/prisma.ts intenta inferir userId mirando únicamente args.data.userId/creatorId/operatorId en lugar de propagar el usuario autenticado del request (AsyncLocalStorage o parámetro explícito). Como resultado, modificaciones administrativas críticas (precios en Supply, stock mínimo en CurrentStock, cotización USD en SystemSetting, movimientos de stock) quedan todas con userId=null ('Sistema'). Además, cuando una tabla guarda operatorId (ej. ProcessChecklist, ProcessTimeLog), lo copia como userId en SystemAuditLog, mezclando IDs de dos tablas distintas.",
+      "reproductionSteps": [
+        "Autenticado como ADMIN, modificar el precio y stock mínimo de un insumo en /stock y la cotización USD.",
+        "Consultar GET /api/audit o abrir /auditoria."
+      ],
+      "expectedResult": "Cada acción administrativa debe registrar el ID/nombre del usuario autenticado que la ejecutó (admin), sin confundir operatorId con userId.",
+      "actualResult": "Todos los logs de Supply, CurrentStock y SystemSetting registraron userId=null, userStr=null (mostrados como 'Sistema'). ProcessChecklist y ProcessTimeLog guardaron operatorId en la columna Usuario ID.",
+      "affectedFiles": [
+        "backend/src/lib/prisma.ts:59-88",
+        "backend/src/index.ts:97-155"
+      ],
+      "affectedEndpoint": "GET /api/audit",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-auditoria.png"
+    },
+    {
+      "id": "A4-F08",
+      "severity": "ALTO",
+      "classification": "POTENTIAL_ISSUE_CODE_VERIFIED",
+      "module": "Importación y Exportación (/transferencia)",
+      "title": "importStock resetea a 0 TODO el inventario de la planta antes de validar las filas del archivo CSV",
+      "description": "En backend/src/services/importService.ts:183, importStock ejecuta `await prisma.currentStock.updateMany({ data: { stockActual: 0 } })` sin transacción y sin validar primero que el CSV no esté vacío ni que tenga el formato de columnas esperado. Subir un archivo vacío o erróneo en la tarjeta 'Importar Stock' pondría en 0 el stock de todos los productos e insumos de la planta. (Verificado por análisis estático de código; no ejecutado en vivo contra la BD compartida para no destruir datos de agentes paralelos).",
+      "reproductionSteps": [
+        "Inspeccionar backend/src/services/importService.ts líneas 169-191.",
+        "Si un usuario sube un CSV vacío o malformado en 'Importar Stock' (type=STOCK), la línea 183 se ejecuta antes del loop sobre results."
+      ],
+      "expectedResult": "Validar el archivo y parsear las filas válidas dentro de una transacción antes de modificar stock existente, rechazando archivos vacíos/malformados.",
+      "actualResult": "Cualquier archivo (incluso de 0 bytes) ejecuta updateMany({ data: { stockActual: 0 } }) borrando todo el stock actual.",
+      "affectedFiles": [
+        "backend/src/services/importService.ts:169-227"
+      ],
+      "affectedEndpoint": "POST /api/import/upload (type=STOCK)",
+      "screenshot": null
+    },
+    {
+      "id": "A4-F09",
+      "severity": "MEDIO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Dashboard (/)",
+      "title": "Divergencia de KPIs entre GET /api/orders/stats y Dashboard UI, suma de unidades heterogéneas como 'kg' y falta de accesos rápidos",
+      "description": "getDashboardStats() en backend calcula openOrders solo para status='Órdenes por realizar' (2) y pendingControl para status='En proceso' (1), mientras Dashboard.tsx sobrescribe esos valores con cálculos propios en cliente (Ordenes Activas=3, Pend. Control=0). Además, la tarjeta 'Stock Operativo' suma numéricamente stock de productos en 'Metros' (750) + insumos en 'kg' (860) mostrando '1610 kg'. Finalmente, las filas de 'Ordenes Recientes' no son navegables ni existen accesos rápidos.",
+      "reproductionSteps": [
+        "Comparar respuesta JSON de GET /api/orders/stats con las tarjetas renderizadas en /.",
+        "Revisar unidades de productos ('Metros') e insumos ('kg') frente a la tarjeta 'Stock Operativo' ('1610 kg').",
+        "Intentar hacer clic sobre una fila de 'Ordenes Recientes'."
+      ],
+      "expectedResult": "API /api/orders/stats y Dashboard UI deben usar la misma definición de KPIs; el stock agregado no debe sumar Metros y kg bajo la etiqueta 'kg'; las órdenes recientes deben enlazar al detalle.",
+      "actualResult": "API reportó openOrders=2 / pendingControl=1 vs UI 3 / 0; Stock Operativo mostró '1610 kg' mezclando Metros y kg; las filas no tienen enlaces ni evento onClick.",
+      "affectedFiles": [
+        "frontend/src/pages/Dashboard.tsx:40-68",
+        "frontend/src/pages/Dashboard.tsx:94",
+        "frontend/src/pages/Dashboard.tsx:126-136",
+        "backend/src/services/orderService.ts:1302-1335"
+      ],
+      "affectedEndpoint": "GET /api/orders/stats y UI /",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-dashboard.png"
+    },
+    {
+      "id": "A4-F10",
+      "severity": "MEDIO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "title": "Configurar stock mínimo en 0 se revierte visualmente a 100 al recargar por evaluación falsy (|| 100)",
+      "description": "StockView.tsx (líneas 44, 45 y 159), Dashboard.tsx (línea 54) y orderService.ts (línea 1334) utilizan el operador lógico `|| 100` en lugar de nullish coalescing `?? 100`. Cuando un administrador establece minStock=0 para desactivar alertas en un artículo, la BD guarda 0 pero el sistema lo interpreta como 100 al recargar, mostrando 100 en el input y generando falsas alertas de stock bajo.",
+      "reproductionSteps": [
+        "En /stock editar Stock Mínimo de TIN-NG a '0' y quitar foco (PUT /api/stock/config devuelve 200; GET /api/supplies confirma stock.minStock=0).",
+        "Recargar la página /stock y buscar 'TIN-NG'."
+      ],
+      "expectedResult": "El campo Stock Mínimo debe mostrar '0' tras recargar.",
+      "actualResult": "El campo Stock Mínimo vuelve a mostrar '100'.",
+      "affectedFiles": [
+        "frontend/src/pages/StockView.tsx:44-45",
+        "frontend/src/pages/StockView.tsx:159",
+        "frontend/src/pages/Dashboard.tsx:54",
+        "backend/src/services/orderService.ts:1334"
+      ],
+      "affectedEndpoint": "PUT /api/stock/config y UI /stock",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-reload-minstock-zero.png"
+    },
+    {
+      "id": "A4-F11",
+      "severity": "MEDIO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Importación y Exportación (/transferencia)",
+      "title": "Importación CSV reporta 'EXITOSO' (0 errores) ante archivos vacíos o malformados, guarda ruta temporal y no limpia disco",
+      "description": "Al subir un archivo vacío (0 bytes) o un CSV malformado sin separador ';', importClients() omite silenciosamente las filas con `if (!code || !name) continue;` sin incrementar errorCount y responde HTTP 200 con status='EXITOSO'. Además, ImportLog.fileName guarda la ruta temporal de multer (`uploads\\<hash>`) en lugar de req.file.originalname (en Windows split('/') tampoco quita 'uploads\\') y los archivos subidos nunca se eliminan del directorio uploads/.",
+      "reproductionSteps": [
+        "En /transferencia subir un archivo vacío (0 bytes) en 'Importar Clientes'.",
+        "Subir un archivo con texto sin punto y coma ('esto,no,tiene,punto,y,coma\\nlinea_basura_sin_separador\\n')."
+      ],
+      "expectedResult": "Devolver error o advertencia clara cuando no se procesa ninguna fila válida o el formato no tiene delimitador ';', registrar el nombre original del archivo y eliminar el temporal.",
+      "actualResult": "Ambos retornaron HTTP 200, status='EXITOSO', errorCount=0 (tarjeta verde en UI) y fileName='uploads\\<hash>'.",
+      "affectedFiles": [
+        "backend/src/services/importService.ts:30-67",
+        "backend/src/controllers/importController.ts:4-24",
+        "frontend/src/pages/ImportCSV.tsx:16-46"
+      ],
+      "affectedEndpoint": "POST /api/import/upload",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-import-malformed.png"
+    },
+    {
+      "id": "A4-F12",
+      "severity": "MEDIO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "title": "Exportación CSV de Auditoría (/api/audit/export) exporta fechas en ISO 8601 UTC en lugar de formato argentino 24h (ART)",
+      "description": "GET /api/audit/export utiliza `l.date.toISOString()` en backend/src/index.ts:180, generando fechas en UTC con formato ISO (`2026-11-18T16:16:43.277Z`), desfasadas +3 horas respecto a la hora local argentina mostrada en la UI (`18/11/2026 13:16:43`) e inconsistentes con stock_silcar.csv y ordenes_silcar.csv. De forma menor, Factura_palm.txt usa formatPalmDate sin zero-padding (D/M/YYYY en lugar de DD/MM/YYYY).",
+      "reproductionSteps": [
+        "Ejecutar GET /api/audit/export (o pulsar 'Exportar' en /auditoria).",
+        "Inspeccionar la primera columna del archivo descargado."
+      ],
+      "expectedResult": "Fechas en formato argentino DD/MM/AAAA HH:mm:ss en zona horaria America/Argentina/Buenos_Aires.",
+      "actualResult": "Primera fila exportada: '2026-11-18T16:16:43.277Z;UPSERT;CurrentStock;Sistema;...'.",
+      "affectedFiles": [
+        "backend/src/index.ts:172-194",
+        "backend/src/services/orderService.ts:1992-1995"
+      ],
+      "affectedEndpoint": "GET /api/audit/export",
+      "screenshot": null
+    },
+    {
+      "id": "A4-F13",
+      "severity": "MEDIO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Gestión de Usuarios y Configuraciones Administrativas",
+      "title": "Ausencia de gestión UI/API de Usuarios, Máquinas, Operarios y cambio de contraseña; vistas huérfanas sin montar",
+      "description": "Existen tres páginas en frontend/src/pages/ (`MachinesView.tsx`, `OperatorsView.tsx`, `QualityControl.tsx`) que NO están importadas ni ruteadas en `App.tsx` ni enlazadas en `Sidebar.tsx`. Además, dentro de `MachinesView.tsx` y `OperatorsView.tsx`, los botones 'AÑADIR MÁQUINA' y 'ALTA OPERARIO' no tienen manejador `onClick`, y el backend no posee endpoints de creación/edición (POST /api/machines -> 404, POST /api/operators -> 404, GET /api/users -> 404). Por último, aunque el backend implementa `PUT /api/auth/change-password`, no existe ninguna vista o modal UI para cambiar contraseña (`/change-password` redirige a `/`).",
+      "reproductionSteps": [
+        "Revisar elementos del Sidebar logueado como ADMIN y navegar directamente a /machines, /operators, /users y /change-password.",
+        "Consultar GET /api/users, POST /api/machines y POST /api/operators.",
+        "Inspeccionar frontend/src/App.tsx, MachinesView.tsx y OperatorsView.tsx."
+      ],
+      "expectedResult": "Un sistema administrativo debería exponer gestión de usuarios/máquinas/operarios y cambio de contraseña en UI, o no mantener páginas huérfanas incompletas en el repositorio.",
+      "actualResult": "Todas las rutas redirigen a '/'; GET /api/users, POST /api/machines y POST /api/operators retornan 404; MachinesView.tsx, OperatorsView.tsx y QualityControl.tsx son código huérfano; no existe interfaz para PUT /api/auth/change-password.",
+      "affectedFiles": [
+        "frontend/src/App.tsx:1-143",
+        "frontend/src/components/Sidebar.tsx:16-27",
+        "frontend/src/pages/MachinesView.tsx:32-34",
+        "frontend/src/pages/OperatorsView.tsx:32-34",
+        "frontend/src/pages/QualityControl.tsx",
+        "backend/src/routes/authRoutes.ts:99-133"
+      ],
+      "affectedEndpoint": "GET /api/users, POST /api/machines, POST /api/operators, PUT /api/auth/change-password",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-dashboard.png"
+    },
+    {
+      "id": "A4-F14",
+      "severity": "MEDIO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Gestión de Stock Operativo (/stock)",
+      "title": "Input de precio en /stock conserva valor negativo tras rechazo HTTP 400 y parser acepta sufijos alfanuméricos",
+      "description": "En StockView.tsx:202-210 el campo de precio es un input no controlado (`defaultValue`). Cuando el usuario ingresa '-15' y hace blur, el backend responde 400 y la UI muestra un alert, pero el input permanece visualmente en '-15' desincronizado del valor real en BD. Adicionalmente, backend/src/index.ts:131 utiliza `parseFloat`, por lo que un string inválido como '42.5abc' es aceptado silenciosamente como 42.5 (HTTP 200).",
+      "reproductionSteps": [
+        "En /stock buscar 'TIN-NG', escribir '-15' en Precio (USD) y sacar el foco (blur).",
+        "Aceptar el alert 'El precio debe ser cero o mayor' y observar el valor del input.",
+        "Enviar PUT /api/stock/price con { supplyId: 2, price: '42.5abc' }."
+      ],
+      "expectedResult": "El input UI debe revertirse al último precio válido guardado; '42.5abc' debe rechazarse con HTTP 400.",
+      "actualResult": "El input permanece mostrando '-15' en pantalla (evidencia en captura) y '42.5abc' fue aceptado con HTTP 200 guardando 42.5.",
+      "affectedFiles": [
+        "frontend/src/pages/StockView.tsx:72-84",
+        "frontend/src/pages/StockView.tsx:202-210",
+        "backend/src/index.ts:126-135"
+      ],
+      "affectedEndpoint": "PUT /api/stock/price y UI /stock",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-price-negative-ui.png"
+    },
+    {
+      "id": "A4-F15",
+      "severity": "MEDIO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Rentabilidad y Costos (/costos)",
+      "title": "Desviación Global y por orden muestra '0.00%' / '+0.0%' cuando hay consumo real sin kilos planificados (plannedKg = 0)",
+      "description": "En orderService.ts:1413 y CostDashboard.tsx:28, cuando plannedKg === 0 pero realKg > 0, se devuelve 0% como desviación porcentual. Al mismo tiempo, CostDashboard.tsx colorea la tarjeta en rojo y muestra la flecha de incremento con el subtítulo '(2.00 kg de más)', presentando una contradicción visual ('0.00%' junto a '2.00 kg de más').",
+      "reproductionSteps": [
+        "Registrar un consumo real sobre una orden sin cantidad planificada de insumo (ej. orden QA-A6-RBAC-65467 con plannedKg=0, realKg=2).",
+        "Abrir /costos como ADMIN."
+      ],
+      "expectedResult": "Indicar 'Sin plan' o 'N/A' en el porcentaje de desviación cuando plannedKg es 0 y existe consumo real.",
+      "actualResult": "El KPI Desviación Global muestra en rojo '0.00%' '(2.00 kg de más)' y la fila muestra '+0.0%'.",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts:1412-1413",
+        "frontend/src/pages/CostDashboard.tsx:25-30",
+        "frontend/src/pages/CostDashboard.tsx:59-66",
+        "frontend/src/pages/CostDashboard.tsx:100-108"
+      ],
+      "affectedEndpoint": "GET /api/orders/stats/costs y UI /costos",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-costos-with-data.png"
+    },
+    {
+      "id": "A4-F16",
+      "severity": "BAJO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Gestión de Stock Operativo (/stock) y Layout",
+      "title": "Defectos menores de UI/datos: columna ARTÍCULO alineada a la derecha, placeholder truncado, campana decorativa y Dirección/CUIT siempre vacíos en clientes CSV",
+      "description": "1) En /stock, la celda de la columna ARTÍCULO usa `alignItems: 'flex-end'` bajo un encabezado alineado a la izquierda, dejando un hueco grande a la izquierda; el placeholder del buscador se corta ('Buscar por código o noml'). 2) En Layout.tsx:85, el ícono <Bell> tiene `cursor: 'pointer'` pero no tiene botón ni acción al hacer clic. 3) En exportClientsCSV() (exportService.ts:12-13), Dirección y CUIT se exportan siempre vacíos aunque /transferencia indica 'Actualiza la base maestra de clientes y direcciones'.",
+      "reproductionSteps": [
+        "Abrir /stock en resolución 1440x900 y observar la columna ARTÍCULO y el input de búsqueda.",
+        "Hacer clic en el ícono de campana en el header superior.",
+        "Exportar clientes_silcar.csv desde /transferencia."
+      ],
+      "expectedResult": "Alineación consistente a la izquierda en ARTÍCULO, placeholder visible completo, campana funcional o sin cursor pointer, y consistencia entre la descripción de clientes y los campos exportados.",
+      "actualResult": "ARTÍCULO alineado a la derecha, texto 'Buscar por código o noml' truncado, <Bell> sin manejador, y columnas Dirección/CUIT siempre en blanco ('\"\"').",
+      "affectedFiles": [
+        "frontend/src/pages/StockView.tsx:109",
+        "frontend/src/pages/StockView.tsx:167",
+        "frontend/src/components/Layout.tsx:85",
+        "backend/src/services/exportService.ts:8-15"
+      ],
+      "affectedEndpoint": "UI /stock, Layout, GET /api/export/clients",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-list.png"
+    },
+    {
+      "id": "A4-F17",
+      "severity": "BAJO",
+      "classification": "CONFIRMED_BUG",
+      "module": "Auditoría del Sistema (/auditoria)",
+      "title": "El buscador de /auditoria no filtra por userStr ni por 'Sistema'",
+      "description": "AuditLogs.tsx:168 renderiza `log.userId || log.userStr || 'Sistema'` en la columna Usuario ID, pero el filtro de búsqueda en líneas 23-28 solo compara contra `log.action`, `log.entity`, `log.userId` y `log.details`, ignorando `log.userStr` y la etiqueta 'Sistema'.",
+      "reproductionSteps": [
+        "Abrir /auditoria como ADMIN.",
+        "Escribir 'Sistema' en el buscador cuando existen decenas de registros mostrados bajo Usuario ID = 'Sistema'."
+      ],
+      "expectedResult": "Filtrar los registros cuyo usuario mostrado coincida con el término buscado (incluyendo userStr y 'Sistema').",
+      "actualResult": "El filtro no contempla userStr ni 'Sistema' (solo coincidirá si la palabra aparece incidentalmente en details).",
+      "affectedFiles": [
+        "frontend/src/pages/AuditLogs.tsx:23-28",
+        "frontend/src/pages/AuditLogs.tsx:168"
+      ],
+      "affectedEndpoint": "UI /auditoria",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-auditoria.png"
+    }
+  ],
+  "screenshots": [
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-dashboard.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-list.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-filter-insumo-broken.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-reload-minstock-zero.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-price-negative-ui.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-stock-minstock-negative-ui.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-transferencia.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-import-valid.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-import-empty.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-import-malformed.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-costos.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-costos-with-data.png",
+    "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a4-auditoria.png"
+  ]
+}

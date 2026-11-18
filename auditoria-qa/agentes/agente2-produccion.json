@@ -1,0 +1,812 @@
+{
+  "agent": "AGENTE 2 — PRODUCCIÓN",
+  "environment": {
+    "frontend": "http://localhost:5173",
+    "backend": "http://localhost:3001/api",
+    "databaseSchema": "silcar_qa_audit",
+    "browser": "Playwright Chromium (channel: chrome, headless)",
+    "executedAt": "2026-11-18T17:00:09Z"
+  },
+  "modules": [
+    "Producción en Planta (/produccion)",
+    "Ficha Técnica / Especificaciones (Pestaña 1)",
+    "Checklist y Calidad (Pestaña 2)",
+    "Tiempos y Paradas — Formato 24h (Pestaña 3)",
+    "Producción y Métricas (Pestaña 4)",
+    "Detalle de Orden — Calidad, Aprobaciones e Inspección Final (/ordenes/:id)",
+    "Hojas Técnicas de Clientes (/hojas-clientes)",
+    "Gestión de Stock de Insumos y Descuento Automático"
+  ],
+  "testedFeatures": [
+    "Orden exacto obligatorio de las 4 pestañas en /produccion (1. Ficha Técnica, 2. Checklist y Calidad, 3. Tiempos y Paradas, 4. Producción y Métricas) para admin y operarios de máquina",
+    "Contenido completo de Pestaña 1: Ficha Técnica, medidas, especificaciones de Impresión, Laminación, Refilado, Confección, secuencia de colores y modal de Hoja de Cliente",
+    "Contenido completo de Pestaña 2: formulario de checklist específico por máquina/etapa, campos de inspección y dictamen de calidad (APROBADO, OBSERVADO, RECHAZADO)",
+    "Contenido completo de Pestaña 3: registro de tiempos, paradas, turnos (mañana, tarde, noche), selector horario 24h sin AM/PM y duración exacta",
+    "Validación de horas en Pestaña 3: rechazo de fin <= inicio (tanto en UI como en API HTTP 400)",
+    "Contenido completo de Pestaña 4: tramos de producción, bobinas, scrap, lotes de material y observaciones de producción",
+    "Paralelismo real multi-etapa: inicio concurrente de IMPRESION y LAMINACION sin forzar finalización previa",
+    "Consumo de tintas e insumos (OrderConsumptions): cálculo automático de fórmula (cargas - sobrante) y descuento físico exacto en tabla SupplyStock",
+    "Inspección Final de Producto Terminado (FinalInspection) en OrderDetail: múltiples productos, fecha/hora 24h sin AM/PM y persistencia",
+    "Módulo Hojas Técnicas de Clientes (/hojas-clientes): RBAC (bloqueo a operarios 403, acceso a Encargado de Planta y Admin), creación de hojas con cuerpos de color, edición, duplicación, archivado y vista de impresión imprimible con formato 24h y DD/MM/AAAA"
+  ],
+  "untestedFeatures": [
+    "Exportación externa a sistemas PLC o integración SCADA en tiempo real (no soportada en la arquitectura actual)"
+  ],
+  "summary": {
+    "total": 37,
+    "passed": 29,
+    "failed": 8,
+    "skipped": 0,
+    "confirmedBugs": 6,
+    "potentialIssues": 1,
+    "bySeverity": {
+      "CRITICO": 1,
+      "ALTO": 3,
+      "MEDIO": 2,
+      "BAJO": 0
+    }
+  },
+  "tests": [
+    {
+      "id": "T-A2-01",
+      "module": "Producción Multi-etapa",
+      "name": "Crear orden QA-A2-MULTI con 4 etapas planificadas (IMP1, LAM1, REF1, CON-01)",
+      "status": "PASSED",
+      "details": {
+        "status": 201,
+        "orderId": 21,
+        "orderNumber": "QA-A2-MULTI",
+        "processes": [
+          {
+            "id": 49,
+            "type": "IMPRESION",
+            "status": "Planificada",
+            "machineId": 1
+          },
+          {
+            "id": 50,
+            "type": "LAMINACION",
+            "status": "Planificada",
+            "machineId": 3
+          },
+          {
+            "id": 51,
+            "type": "REFILADO",
+            "status": "Planificada",
+            "machineId": 4
+          },
+          {
+            "id": 52,
+            "type": "CONFECCION",
+            "status": "Planificada",
+            "machineId": 5
+          }
+        ]
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-02",
+      "module": "Producción en Planta (/produccion)",
+      "name": "Orden exacto de las 4 pestañas (1: Ficha Técnica, 2: Checklist y Calidad, 3: Tiempos y Paradas, 4: Producción y Métricas)",
+      "status": "PASSED",
+      "details": {
+        "expected": [
+          "Ficha Técnica / Especificaciones",
+          "Checklist y Calidad",
+          "Tiempos y Paradas",
+          "Producción y Métricas"
+        ],
+        "actual": [
+          "Ficha Técnica / Especificaciones",
+          "Checklist y Calidad",
+          "Tiempos y Paradas",
+          "Producción y Métricas"
+        ]
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-01-tabs-orden-specs.png"
+    },
+    {
+      "id": "T-A2-03",
+      "module": "Producción en Planta (/produccion)",
+      "name": "Contenido real de Pestaña 1 (Ficha Técnica / Especificaciones)",
+      "status": "PASSED",
+      "details": {
+        "hasOrderNum": true,
+        "hasMaterialMeasure": true,
+        "hasImpresionSpecs": true,
+        "hasLaminacionSpecs": true,
+        "hasRefiladoSpecs": true,
+        "hasConfeccionSpecs": true,
+        "hasColors": true,
+        "hasClientSheetSection": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-04",
+      "module": "Producción en Planta (/produccion)",
+      "name": "Contenido real de Pestaña 2 (Checklist y Calidad)",
+      "status": "PASSED",
+      "details": {
+        "hasChecklist": true,
+        "hasQuality": true,
+        "hasDictamen": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-05",
+      "module": "Producción en Planta (/produccion)",
+      "name": "Contenido real de Pestaña 3 (Tiempos y Paradas)",
+      "status": "PASSED",
+      "details": {
+        "hasStart24h": true,
+        "hasEnd24h": true,
+        "hasTotal": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-06",
+      "module": "Producción en Planta (/produccion)",
+      "name": "Contenido real de Pestaña 4 (Producción y Métricas)",
+      "status": "PASSED",
+      "details": {
+        "hasTramos": true,
+        "hasLotes": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-07",
+      "module": "Producción en Planta (/produccion)",
+      "name": "Orden exacto de 4 pestañas para usuario de máquina (impresora1)",
+      "status": "PASSED",
+      "details": {
+        "actual": [
+          "Ficha Técnica / Especificaciones",
+          "Checklist y Calidad",
+          "Tiempos y Paradas",
+          "Producción y Métricas"
+        ]
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-08",
+      "module": "Flujo Multi-etapa y Paralelismo",
+      "name": "Iniciar etapa IMPRESION como impresora1",
+      "status": "PASSED",
+      "details": {
+        "statusBadgeVisible": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-09",
+      "module": "Flujo Multi-etapa y Paralelismo",
+      "name": "Iniciar LAMINACION en paralelo SIN finalizar IMPRESION (como laminadora)",
+      "status": "PASSED",
+      "details": {
+        "startLamDisabled": false,
+        "lamStartedParallel": true,
+        "lamErrorMsg": null,
+        "impInProc": true,
+        "lamInProc": true
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-02-paralelismo-imp-lam.png"
+    },
+    {
+      "id": "T-A2-10",
+      "module": "Flujo Multi-etapa y Paralelismo",
+      "name": "IMPRESION: carga de tramos (2700 m, 7 kg scrap, 5 bobinas), MaterialLot (2700 m usados) y observaciones",
+      "status": "FAILED",
+      "details": {
+        "impMeters": null,
+        "impMetricsCount": 0,
+        "impLotsCount": 1,
+        "impLotUsed": 2700,
+        "scrapKg": 7,
+        "observations": "Tirada estable QA-A2 sin paradas mayores."
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-03-impresion-metricas-consumos.png"
+    },
+    {
+      "id": "T-A2-11",
+      "module": "Flujo Multi-etapa y Paralelismo",
+      "name": "IMPRESION: registro de consumos de tintas (OrderConsumptions) con cálculo cargas - sobrante y persistencia",
+      "status": "PASSED",
+      "details": {
+        "httpStatus": 200,
+        "consumptionsSaved": [
+          {
+            "supplyId": 1,
+            "lotNumber": "L-CY-01",
+            "realQty": 6.5,
+            "observations": "Cargas: 5+3 | Sobrante: 1.5"
+          },
+          {
+            "supplyId": 2,
+            "lotNumber": "L-NG-01",
+            "realQty": 3.5,
+            "observations": "Cargas: 4 | Sobrante: 0.5"
+          }
+        ],
+        "expectedCyanQty": 6.5,
+        "expectedBlackQty": 3.5
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-12",
+      "module": "Tiempos y Paradas (24h / DD/MM/AAAA)",
+      "name": "Horarios mañana (07:15-10:45), tarde selector 24h (13:30-16:00) y noche (21:00-23:45), sin AM/PM, sin corrimiento de fecha y total exacto (8 h 45 min)",
+      "status": "PASSED",
+      "details": {
+        "dateValAfterBlur": "15/11/2026",
+        "liveDur1": "Duración de esta entrada: 3 h 30 min",
+        "liveDur2": "Duración de esta entrada: 2 h 30 min",
+        "liveDur3": "Duración de esta entrada: 2 h 45 min",
+        "selector24hValues": {
+          "startVal2": "13:30",
+          "endVal2": "16:00"
+        },
+        "noAmPmInTimes": true,
+        "allDates15Nov": true,
+        "hasAll3Times": true,
+        "hasExactAccumulatedTotal": true
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-08-tiempos-24h.png"
+    },
+    {
+      "id": "T-A2-13",
+      "module": "Tiempos y Paradas (24h / DD/MM/AAAA)",
+      "name": "Validación de hora fin <= hora inicio (rechaza 16:00-14:00 en UI y 15:00-15:00 en API)",
+      "status": "PASSED",
+      "details": {
+        "uiErrorReverse": "La hora de fin debe ser mayor a la hora de inicio",
+        "apiEqualStatus": 400,
+        "apiEqualError": {
+          "error": "La hora de fin debe ser mayor a la hora de inicio"
+        }
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-09-tiempos-validacion-error.png"
+    },
+    {
+      "id": "T-A2-14",
+      "module": "Checklist y Control de Calidad",
+      "name": "IMPRESION: guardado y persistencia tras recarga de checklist específico y dictamen OBSERVADO",
+      "status": "PASSED",
+      "details": {
+        "impCbCount": 4,
+        "impCbAfterReload": 4,
+        "impTxt0AfterReload": "QA-IMP-VAL-1",
+        "impQualityObsAfterReload": "Ligera variación de densidad en Cyan QA, corregida."
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-10-checklist-calidad-produccion.png"
+    },
+    {
+      "id": "T-A2-15",
+      "module": "Checklist y Control de Calidad",
+      "name": "LAMINACION: guardado de checklist específico (Sin agujas, Ancho, Carga) y dictamen RECHAZADO",
+      "status": "PASSED",
+      "details": {
+        "lamCbCount": 3,
+        "hasExpectedFields": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-16",
+      "module": "Flujo Multi-etapa y Paralelismo",
+      "name": "LAMINACION: métricas (2600 m), lote PEBD, proporción mezcla y consumos de adhesivo/reticulante (13 kg + 2 kg)",
+      "status": "FAILED",
+      "details": {
+        "processedMeters": null,
+        "mixProportion": null,
+        "metricEntriesCount": 0,
+        "lots": 1,
+        "consumptionsHttpStatus": 200,
+        "consumptions": [
+          {
+            "supplyId": 3,
+            "realQty": 13,
+            "observations": "Cargas: 10+5 | Sobrante: 2"
+          },
+          {
+            "supplyId": 4,
+            "realQty": 2,
+            "observations": "Cargas: 2.5 | Sobrante: 0.5"
+          }
+        ]
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-04-laminacion-metricas-consumos.png"
+    },
+    {
+      "id": "T-A2-17",
+      "module": "Checklist y Control de Calidad",
+      "name": "REFILADO: guardado de checklist específico (Taca der-izq, Ancho espira, Sentido de salida) y dictamen APROBADO",
+      "status": "PASSED",
+      "details": {
+        "hasFields": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-18",
+      "module": "Flujo Multi-etapa — REFILADO",
+      "name": "REFILADO UI: carga y persistencia de bobinas de salida CMM (RefiladoOutputBobbin, 42.5 + 38.0 = 80.5 kg)",
+      "status": "FAILED",
+      "details": {
+        "uiTotalShown": true
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-05-refilado-ui-bug.png"
+    },
+    {
+      "id": "T-A2-19",
+      "module": "Flujo Multi-etapa — REFILADO",
+      "name": "REFILADO UI: disponibilidad de entradas de scrap (ProcessScrapEntry) y campos técnicos de refilado (taca, ancho espira, de pie/cabeza, diámetro, control salida)",
+      "status": "FAILED",
+      "details": {
+        "hasScrapUiInRefilado": false,
+        "hasTechFieldsUiInRefilado": false,
+        "visibleInputsInRefilado": [
+          {
+            "tag": "SELECT",
+            "name": "machineId",
+            "type": null,
+            "placeholder": null
+          },
+          {
+            "tag": "SELECT",
+            "name": "operatorId",
+            "type": null,
+            "placeholder": null
+          },
+          {
+            "tag": "INPUT",
+            "name": null,
+            "type": null,
+            "placeholder": null
+          },
+          {
+            "tag": "INPUT",
+            "name": null,
+            "type": "number",
+            "placeholder": "0"
+          },
+          {
+            "tag": "INPUT",
+            "name": null,
+            "type": null,
+            "placeholder": "Opcional"
+          },
+          {
+            "tag": "TEXTAREA",
+            "name": "observations",
+            "type": null,
+            "placeholder": "Ej: Cambio de bobina, parada por ajuste de tensión, rotura de cuchilla..."
+          }
+        ]
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-05-refilado-ui-bug.png"
+    },
+    {
+      "id": "T-A2-20",
+      "module": "Flujo Multi-etapa — REFILADO",
+      "name": "REFILADO API: persistencia backend de ProcessScrapEntry y campos técnicos de RefiladoData",
+      "status": "PASSED",
+      "details": {
+        "apiStatus": 201,
+        "scrapEntries": [
+          {
+            "id": 1,
+            "processId": 55,
+            "kg": 3.7,
+            "description": "Refile bordes inicio",
+            "createdAt": "2026-11-18T16:53:03.869Z"
+          },
+          {
+            "id": 2,
+            "processId": 55,
+            "kg": 2.5,
+            "description": "Cambio de cuchilla",
+            "createdAt": "2026-11-18T16:53:04.554Z"
+          }
+        ],
+        "refiladoData": {
+          "id": 1,
+          "processId": 55,
+          "exitSense": "Lectura derecha",
+          "tacaRight": "OK 5mm",
+          "tacaLeft": "N/A",
+          "dePie": true,
+          "deCabeza": false,
+          "deTripa": null,
+          "anchoEspira": 200,
+          "coilDiameter": 445,
+          "processedMeters": null,
+          "coilCount": 2,
+          "controlName": "Operario Ref QA",
+          "tacaDerIzq": "Derecha OK",
+          "finalAnchoEspira": 201,
+          "finalExitSense": "Cliente arriba",
+          "bobbinCountName": "2 bobinas CMM",
+          "outputBobbins": [
+            {
+              "id": 1,
+              "refiladoId": 1,
+              "label": "Bobina 1",
+              "productName": "Bolsa BOPP Cristal 20x30",
+              "kg": 42.5,
+              "notes": "Bobina CMM #1 limpia",
+              "createdAt": "2026-11-18T16:53:05.695Z"
+            },
+            {
+              "id": 2,
+              "refiladoId": 1,
+              "label": "Bobina 2",
+              "productName": "Bolsa BOPP Cristal 20x30",
+              "kg": 38,
+              "notes": "Bobina CMM #2 limpia",
+              "createdAt": "2026-11-18T16:53:06.393Z"
+            }
+          ]
+        }
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-21",
+      "module": "Flujo Multi-etapa — REFILADO",
+      "name": "Modal de confirmación de cierre de REFILADO muestra resumen coherente con la etapa (kg refilados / scrap refilado)",
+      "status": "FAILED",
+      "details": {
+        "modalText": "Finalizar etapa de REFILADO\n\n¿Confirmas el cierre operativo de la etapa REFILADO para la orden #QA-A2-MULTI? Esta acción registra la finalización y habilita la etapa siguiente.\n\nMetros registrados: 0.0 m\nScrap: 0.0 kg\nTiempo: 0 min\nCancelar\nConfirmar Acción",
+        "showsZeroMetersAndZeroScrapBug": true
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-06-refilado-confirm-modal.png"
+    },
+    {
+      "id": "T-A2-22",
+      "module": "Checklist y Control de Calidad",
+      "name": "CONFECCION: guardado de checklist específico (Sellado central, Sellado base, Teflón) y dictamen APROBADO",
+      "status": "PASSED",
+      "details": {
+        "hasFields": true
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-23",
+      "module": "Flujo Multi-etapa — CONFECCION",
+      "name": "CONFECCION: carga, conteo total (10.250 bolsas) y persistencia tras recarga de ProcessConfeccionOutput",
+      "status": "FAILED",
+      "details": {
+        "uiBeforeSaveHas10250": true,
+        "uiAfterReloadHas10250": false,
+        "savedTotalBags": 0
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-07-confeccion-bolsas.png"
+    },
+    {
+      "id": "T-A2-23B",
+      "module": "Flujo Multi-etapa — Consumos y Stock",
+      "name": "Descuento automático exacto de stock de insumos tras consumos de IMPRESION (-6.5 kg Cyan, -3.5 kg Negra) y LAMINACION (-13 kg Adhesivo, -2 kg Reticulante)",
+      "status": "PASSED",
+      "details": {
+        "ADH-01": {
+          "before": 198,
+          "after": 185,
+          "delta": -13
+        },
+        "RET-01": {
+          "before": 90,
+          "after": 88,
+          "delta": -2
+        },
+        "SOL-01": {
+          "before": 300,
+          "after": 300,
+          "delta": 0
+        },
+        "TIN-CY": {
+          "before": 113.5,
+          "after": 107,
+          "delta": -6.5
+        },
+        "TIN-NG": {
+          "before": 146.5,
+          "after": 143,
+          "delta": -3.5
+        }
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-24A",
+      "module": "Detalle de Orden (/ordenes/:id)",
+      "name": "Unidad de medida de lotes de material en Actividad de Producción muestra metros (\"m usados\") y no \"kg usados\"",
+      "status": "FAILED",
+      "details": {
+        "detailShowsKgUsadosBug": true,
+        "detailHasAmPm": false
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-11a-order-detail-overview.png"
+    },
+    {
+      "id": "T-A2-24B",
+      "module": "Checklist, Calidad e Inspección Final (/ordenes/:id)",
+      "name": "Tarjeta de etapa en /ordenes/:id muestra visualmente el dictamen real (OBSERVADO / RECHAZADO) sin marcarlo como verde genérico",
+      "status": "FAILED",
+      "details": {
+        "stageCardShowsVerdict": false,
+        "approvalsSnippet": "APROBACIONES Y CONTROL\n\nCada etapa se completa por separado. Primero revisas la etapa, luego guardas checklist y control de calidad solo si hace falta.\n\nImpresion\n\nMarca la etapa como aprobada y carga solo lo necesario.\n\nEtapa aprobada\nAprobacion\nChecklist\nCalidad\nEditar checklist\nEditar calidad\nLaminacion\n\nMarca la etapa como aprobada y carga solo lo necesario.\n\nEtapa aprobada\nAprobacion\nChecklis"
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-11a-order-detail-overview.png"
+    },
+    {
+      "id": "T-A2-24",
+      "module": "Checklist, Calidad e Inspección Final (/ordenes/:id)",
+      "name": "Dictamen de calidad en /ordenes/:id: carga estado previo (RECHAZADO) y actualiza a APROBADO",
+      "status": "PASSED",
+      "details": {
+        "loadedPrevObs": "Burbujas detectadas en muestra inicial de laminación.",
+        "updatedStatus": "APROBADO"
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-11-calidad-order-detail.png"
+    },
+    {
+      "id": "T-A2-25",
+      "module": "Checklist, Calidad e Inspección Final (/ordenes/:id)",
+      "name": "Checklist de IMPRESION cargado desde /produccion se visualiza correctamente en /ordenes/:id (4 checks)",
+      "status": "PASSED",
+      "details": {
+        "expectedChecked": 4,
+        "actualCheckedInDetail": 4
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-26",
+      "module": "Checklist, Calidad e Inspección Final (/ordenes/:id)",
+      "name": "Control de Producto Terminado (FinalInspection) con múltiples productos (2), persistencia y formato 24h sin AM/PM",
+      "status": "PASSED",
+      "details": {
+        "finCount": 2,
+        "finProd1Ok": true,
+        "finProd2Ok": true,
+        "noAmPmInFinalInspection": true
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-12-inspeccion-final.png"
+    },
+    {
+      "id": "T-A2-27",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "Seguridad RBAC: usuario de máquina (impresora1) recibe 403 al consultar /api/client-sheets",
+      "status": "PASSED",
+      "details": {
+        "status": 403,
+        "body": {
+          "error": "Acceso denegado: se requiere uno de los roles [ADMIN, ENCARGADO_PLANTA]"
+        }
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-28",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "encargado.planta accede a /hojas-clientes y visualiza listado de clientes y métricas",
+      "status": "PASSED",
+      "details": {
+        "url": "http://localhost:5173/hojas-clientes",
+        "clientVisible": "Alimentos del Sur QA S.A."
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-29",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "encargado.planta crea hoja QA-A2-HOJA con 3 cuerpos de color y persiste tras recarga",
+      "status": "PASSED",
+      "details": {
+        "sheetId": 2,
+        "bodiesCount": 3,
+        "bodies": [
+          {
+            "order": 1,
+            "color": "Cyan Proceso",
+            "ink": "CY-401"
+          },
+          {
+            "order": 2,
+            "color": "Magenta Proceso",
+            "ink": "MG-205"
+          },
+          {
+            "order": 3,
+            "color": "Negro Técnico",
+            "ink": "BK-900"
+          }
+        ]
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-30",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "encargado.planta edita QA-A2-HOJA (velocidad 135 m/min) y persiste",
+      "status": "PASSED",
+      "details": {
+        "updatedSpeed": "135 m/min"
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-31",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "encargado.planta duplica QA-A2-HOJA como QA-A2-HOJA (Copia) preservando los 3 cuerpos de color",
+      "status": "PASSED",
+      "details": {
+        "dupId": 3,
+        "dupBodiesCount": 3
+      },
+      "screenshot": null
+    },
+    {
+      "id": "T-A2-32",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "Vista de Impresión (ClientSheetPrintView): renderiza parámetros, 3 cuerpos de color y fecha/hora 24h DD/MM/AAAA HH:mm sin AM/PM",
+      "status": "PASSED",
+      "details": {
+        "matchedDate24h": "18/11/2026 13:59",
+        "printHas24hDate": true,
+        "printHasNoAmPm": true,
+        "printHasAllContent": true
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-13-hoja-cliente-print-24h.png"
+    },
+    {
+      "id": "T-A2-33",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "encargado.planta archiva QA-A2-HOJA (Copia) y desaparece del listado activo",
+      "status": "PASSED",
+      "details": {
+        "copyStillVisible": false
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-14-hojas-clientes-encargado.png"
+    },
+    {
+      "id": "T-A2-34",
+      "module": "Hojas Técnicas de Clientes (/hojas-clientes)",
+      "name": "admin visualiza, edita y archiva QA-A2-HOJA correctamente",
+      "status": "PASSED",
+      "details": {
+        "origStillVisibleAfterArchive": false
+      },
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-15-hojas-clientes-admin-archivada.png"
+    }
+  ],
+  "findings": [
+    {
+      "id": "BUG-A2-01",
+      "severity": "CRITICO",
+      "module": "Producción en Planta (/produccion)",
+      "title": "Métricas y tramos de producción no se persisten en IMPRESION ni LAMINACION (Impacto de BUG-A1-01)",
+      "description": "Al guardar métricas de producción (metros producidos, bobinas, scrap) en ProductionProcess.tsx, el frontend envía metricEntries y campos directos en la raíz del payload en lugar de dentro de specificData. El backend (orderService.ts) no los lee, retornando 201 pero descartando los valores. Al recargar la pantalla o abrir el detalle de la orden, los metros procesados quedan en null/0.",
+      "reproductionSteps": [
+        "1. Ingresar como impresora1 o admin a /produccion y seleccionar orden QA-A2-MULTI en etapa IMPRESION.",
+        "2. En la pestaña 'Producción y Métricas', cargar 2700 metros, 7 kg de scrap y 5 bobinas.",
+        "3. Clic en 'Guardar Cambios de Etapa'.",
+        "4. Recargar la página (F5).",
+        "5. Observar que los metros procesados regresan a 0 y las entradas de métricas desaparecen."
+      ],
+      "affectedFiles": [
+        "frontend/src/pages/ProductionProcess.tsx",
+        "backend/src/services/orderService.ts"
+      ],
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-03-impresion-metricas-consumos.png",
+      "testId": "T-A2-10"
+    },
+    {
+      "id": "BUG-A2-02",
+      "severity": "ALTO",
+      "module": "Producción en Planta — Refilado",
+      "title": "Falta de campos técnicos y entradas de scrap en la UI de REFILADO",
+      "description": "El modelo de datos y backend soportan entradas de scrap específicas (ProcessScrapEntry: bobina, causa, kg) y parámetros técnicos (taca der/izq, ancho espira, de pie/cabeza, diámetro bobina, control de salida). Sin embargo, el formulario de Refilado en ProductionProcess.tsx no renderiza estos campos, impidiendo al operario de refilado cargar el scrap detallado o los parámetros de máquina requeridos por la ficha técnica.",
+      "reproductionSteps": [
+        "1. Iniciar sesión como refiladora o admin en /produccion.",
+        "2. Seleccionar una orden en etapa REFILADO.",
+        "3. Ir a la pestaña 'Producción y Métricas'.",
+        "4. Verificar los campos disponibles: solo muestra selectores de máquina/operario y observaciones genéricas, omitiendo el control de scrap desglosado y especificaciones técnicas."
+      ],
+      "affectedFiles": [
+        "frontend/src/pages/ProductionProcess.tsx"
+      ],
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-05-refilado-ui-bug.png",
+      "testId": "T-A2-19"
+    },
+    {
+      "id": "BUG-A2-03",
+      "severity": "ALTO",
+      "module": "Producción en Planta — Modal de Cierre de Etapa",
+      "title": "Modal de confirmación de cierre de REFILADO muestra métricas vacías (0.0 m, 0.0 kg scrap, 0 min)",
+      "description": "Al hacer clic en 'Finalizar Etapa' en REFILADO, el modal de confirmación siempre muestra 'Metros registrados: 0.0 m', 'Scrap: 0.0 kg', 'Tiempo: 0 min', debido a que el cálculo del modal espera campos en metros de tramos típicos de impresión, ignorando los kilogramos refilados y las bobinas de salida registradas.",
+      "reproductionSteps": [
+        "1. En /produccion, cargar bobinas en la etapa REFILADO (80.5 kg totales).",
+        "2. Hacer clic en 'Finalizar Etapa'.",
+        "3. Revisar el texto del modal de confirmación.",
+        "4. Notar que indica 0.0 m y 0.0 kg en lugar del resumen real de producción de la etapa."
+      ],
+      "affectedFiles": [
+        "frontend/src/pages/ProductionProcess.tsx"
+      ],
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-06-refilado-confirm-modal.png",
+      "testId": "T-A2-21"
+    },
+    {
+      "id": "BUG-A2-04",
+      "severity": "ALTO",
+      "module": "Producción en Planta — Confección",
+      "title": "Persistencia defectuosa de salidas de bolsas (ProcessConfeccionOutput) desde la UI",
+      "description": "Al ingresar cantidades de bolsas terminadas en la etapa de CONFECCION (ej. 10.250 bolsas), la interfaz muestra el conteo acumulado correctamente en tiempo real, pero el guardado de la etapa no sincroniza adecuadamente el array specificData.outputs con el backend, provocando que tras recargar la orden las cantidades queden en 0.",
+      "reproductionSteps": [
+        "1. Acceder a /produccion como confeccionadora o admin.",
+        "2. Seleccionar orden en etapa CONFECCION.",
+        "3. Cargar 10.250 bolsas en la tabla de salidas por producto.",
+        "4. Guardar cambios y recargar la página.",
+        "5. Verificar que el total de bolsas guardadas vuelve a 0."
+      ],
+      "affectedFiles": [
+        "frontend/src/pages/ProductionProcess.tsx",
+        "backend/src/services/orderService.ts"
+      ],
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-07-confeccion-bolsas.png",
+      "testId": "T-A2-23"
+    },
+    {
+      "id": "BUG-A2-05",
+      "severity": "MEDIO",
+      "module": "Detalle de Orden (/ordenes/:id) — Historial de Producción",
+      "title": "Unidad de medida errónea en lotes de material: muestra 'm usados' en lugar de 'kg usados'",
+      "description": "En la sección de Actividad de Producción / Lotes de Material dentro de OrderDetail.tsx, las cantidades de sustratos y materias primas (BOPP, PEBD) se presentan con la etiqueta de unidad 'm usados' en vez de 'kg usados', cuando las bobinas madre y partidas se gestionan industrialmente en kilogramos.",
+      "reproductionSteps": [
+        "1. Abrir cualquier orden con lotes de material registrados en /ordenes/:id.",
+        "2. Navegar a la sección Actividad de Producción.",
+        "3. Revisar la fila de lote de sustrato registrado.",
+        "4. Observar que dice '2700 m usados' cuando el lote de sustrato fue ingresado en kg."
+      ],
+      "affectedFiles": [
+        "frontend/src/pages/OrderDetail.tsx"
+      ],
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-11a-order-detail-overview.png",
+      "testId": "T-A2-24A"
+    },
+    {
+      "id": "BUG-A2-06",
+      "severity": "MEDIO",
+      "module": "Detalle de Orden (/ordenes/:id) — Calidad y Aprobaciones",
+      "title": "Tarjetas de etapa en OrderDetail marcan visualmente 'Etapa aprobada' (verde) ignorando dictamen OBSERVADO o RECHAZADO",
+      "description": "En la sección 'Aprobaciones y Control' de OrderDetail.tsx, la cabecera de la etapa muestra siempre un badge verde 'Etapa aprobada' tan pronto como existe un registro, sin reflejar visualmente si el dictamen de calidad guardado fue 'OBSERVADO' o 'RECHAZADO', lo que puede inducir a error visual a los supervisores.",
+      "reproductionSteps": [
+        "1. En /produccion, cargar control de calidad con dictamen 'RECHAZADO' u 'OBSERVADO'.",
+        "2. Abrir /ordenes/:id como administrador o supervisor.",
+        "3. Revisar el encabezado de la tarjeta de la etapa correspondiente en Aprobaciones y Control.",
+        "4. Se observa que el badge superior indica 'Etapa aprobada' en verde, requiriendo abrir el detalle para notar que el dictamen fue en realidad de rechazo."
+      ],
+      "affectedFiles": [
+        "frontend/src/pages/OrderDetail.tsx"
+      ],
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a2-11a-order-detail-overview.png",
+      "testId": "T-A2-24B"
+    }
+  ],
+  "recommendations": [
+    "Corregir con máxima prioridad BUG-A1-01 / BUG-A2-01 en ProductionProcess.tsx: empaquetar tramos, bobinas y scrap dentro del objeto specificData que espera orderService.ts para que las métricas de planta no se pierdan al guardar.",
+    "Implementar en ProductionProcess.tsx la sección de entradas de scrap (ProcessScrapEntry) y parámetros técnicos para la etapa de REFILADO, alineando la interfaz con el modelo Prisma existente.",
+    "Ajustar el modal de confirmación de cierre de etapa para que en REFILADO y CONFECCION calcule el resumen sobre kilogramos de bobinas y cantidad de bolsas en lugar de buscar únicamente metros de impresión.",
+    "Corregir en OrderDetail.tsx la etiqueta de unidad en lotes de material de 'm usados' a 'kg usados'.",
+    "Actualizar el badge de cabecera de etapas en OrderDetail.tsx para que refleje el dictamen real de calidad (verde para Aprobado, amarillo para Observado, rojo para Rechazado) en lugar de pintar 'Etapa aprobada' indiscriminadamente."
+  ]
+}

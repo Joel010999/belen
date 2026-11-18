@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Eye, Edit, Trash2, Download } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, Download, RotateCcw } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
+import { ReopenOrderModal } from '../components/ReopenOrderModal';
 import { getOperationalStatusLabel, getOrderOperationalStatus, getStageLabel } from '../utils/orderStage';
 import { formatDateAR } from '../utils/dateTime';
 
@@ -20,6 +21,10 @@ export const OrdersList: React.FC = () => {
   const [filterMachine, setFilterMachine] = useState('ALL');
   const [filterMonth, setFilterMonth] = useState(getCurrentMonth());
   const [loading, setLoading] = useState(true);
+  const [reopenTarget, setReopenTarget] = useState<any | null>(null);
+  const [reopening, setReopening] = useState(false);
+  const [reopenError, setReopenError] = useState<string | null>(null);
+  const [reopenSuccess, setReopenSuccess] = useState<string | null>(null);
 
   const { user } = useAuth();
 
@@ -80,6 +85,24 @@ export const OrdersList: React.FC = () => {
     }
   };
 
+  const handleConfirmReopen = async (reason: string) => {
+    if (!reopenTarget) return;
+    setReopening(true);
+    setReopenError(null);
+    setReopenSuccess(null);
+    try {
+      await api.post(`/orders/${reopenTarget.id}/reopen`, { reason });
+      const reopenedNum = reopenTarget.orderNumber;
+      setReopenTarget(null);
+      await fetchData();
+      setReopenSuccess(`Orden #${reopenedNum} reabierta correctamente. Ya se encuentra nuevamente en curso.`);
+    } catch (err: any) {
+      setReopenError(err.response?.data?.error || 'No se pudo reabrir la orden');
+    } finally {
+      setReopening(false);
+    }
+  };
+
   const filteredOrders = orders.filter((order) => {
     const matchesSearch =
       order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -134,6 +157,29 @@ export const OrdersList: React.FC = () => {
           )}
         </div>
       </div>
+
+      {reopenSuccess && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '1.5rem',
+            padding: '1rem 1.25rem',
+            backgroundColor: 'rgba(34, 197, 94, 0.12)',
+            borderColor: 'var(--success)',
+            color: '#86efac',
+            fontWeight: 700,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '1rem'
+          }}
+        >
+          <span>{reopenSuccess}</span>
+          <button type="button" onClick={() => setReopenSuccess(null)} style={{ background: 'none', color: '#86efac', fontWeight: 700 }}>
+            Cerrar
+          </button>
+        </div>
+      )}
 
       <div className="card" style={{ marginBottom: '1.5rem', padding: '1.5rem' }}>
         <div className="grid-filter" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: '1rem' }}>
@@ -197,10 +243,35 @@ export const OrdersList: React.FC = () => {
                     <span className="status-badge">{getOperationalStatusLabel(order.operationalStatus)}</span>
                   </td>
                   <td data-label="Acciones">
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                       <Link to={`/ordenes/${order.id}`} style={{ color: 'var(--text-muted)', background: 'none' }} title="Ver Detalle">
                         <Eye size={18} />
                       </Link>
+                      {user?.role === 'ADMIN' && order.status === 'Finalizadas' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReopenError(null);
+                            setReopenTarget(order);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.3rem 0.6rem',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            borderRadius: '6px',
+                            backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                            color: '#fbbf24',
+                            border: '1px solid rgba(245, 158, 11, 0.45)'
+                          }}
+                          title="Reabrir orden finalizada"
+                        >
+                          <RotateCcw size={14} />
+                          <span>Reabrir orden</span>
+                        </button>
+                      )}
                       {user?.role === 'ADMIN' && (
                         <Link to={`/ordenes/editar/${order.id}`} style={{ color: 'var(--primary)', background: 'none' }} title="Editar Orden">
                           <Edit size={18} />
@@ -226,6 +297,18 @@ export const OrdersList: React.FC = () => {
           </table>
         )}
       </div>
+
+      <ReopenOrderModal
+        open={Boolean(reopenTarget)}
+        orderNumber={reopenTarget?.orderNumber || ''}
+        loading={reopening}
+        error={reopenError}
+        onCancel={() => {
+          setReopenTarget(null);
+          setReopenError(null);
+        }}
+        onConfirm={handleConfirmReopen}
+      />
     </div>
   );
 };

@@ -10,11 +10,12 @@ import clientSheetRoutes from './routes/clientSheetRoutes';
 import { getCurrentUsdExchangeRate, saveManualUsdExchangeRate } from './services/exchangeRateService';
 import { ensureAllUsersHaveBadgeColors } from './services/userColorService';
 import { authenticateToken, requireRoles } from './middleware/authMiddleware';
+import { sanitizeAuditDetailsString } from './utils/sanitizeUtils';
 import path from 'path';
 
-dotenv.config({ path: path.resolve(__dirname, '../.env.local') });
-dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
-dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '../.env.local'), override: true });
+dotenv.config({ path: path.resolve(process.cwd(), '.env.local'), override: true });
+dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env.local'), override: true });
 dotenv.config();
 
 const app = express();
@@ -51,8 +52,11 @@ app.get('/api/clients', authenticateToken, async (req, res) => res.json(await pr
 // Ficha Tecnica por Cliente (Persistencia mediante SystemSetting aislada)
 app.get('/api/clients/:id/technical-sheet', authenticateToken, async (req, res) => {
   const clientId = parseInt(String(req.params.id));
-  if (isNaN(clientId)) return res.status(400).json({ error: 'ID de cliente inválido' });
+  if (isNaN(clientId) || clientId <= 0) return res.status(400).json({ error: 'ID de cliente inválido' });
   try {
+    const client = await prisma.client.findUnique({ where: { id: clientId } });
+    if (!client) return res.status(404).json({ error: `Cliente con ID ${clientId} no encontrado` });
+
     const key = `client_technical_sheet_${clientId}`;
     const setting = await prisma.systemSetting.findUnique({ where: { key } });
     if (!setting) {
@@ -67,9 +71,12 @@ app.get('/api/clients/:id/technical-sheet', authenticateToken, async (req, res) 
 
 app.put('/api/clients/:id/technical-sheet', authenticateToken, requireRoles('ADMIN', 'VENDEDOR'), async (req, res) => {
   const clientId = parseInt(String(req.params.id));
-  if (isNaN(clientId)) return res.status(400).json({ error: 'ID de cliente inválido' });
+  if (isNaN(clientId) || clientId <= 0) return res.status(400).json({ error: 'ID de cliente inválido' });
   const { content } = req.body;
   try {
+    const client = await prisma.client.findUnique({ where: { id: clientId } });
+    if (!client) return res.status(404).json({ error: `Cliente con ID ${clientId} no encontrado` });
+
     const key = `client_technical_sheet_${clientId}`;
     const setting = await prisma.systemSetting.upsert({
       where: { key },
@@ -105,15 +112,43 @@ app.put('/api/exchange-rate/usd-official', authenticateToken, requireRoles('ADMI
 app.put('/api/stock/config', authenticateToken, requireRoles('ADMIN'), async (req, res) => {
   const { productId, supplyId, itemType, unit, minStock } = req.body;
   try {
+    const rawMin = String(minStock ?? '').trim().replace(',', '.');
+    if (rawMin === '') {
+      return res.status(400).json({ error: 'El stock mínimo es obligatorio' });
+    }
+    const parsedMinStock = parseFloat(rawMin);
+    if (!Number.isFinite(parsedMinStock) || parsedMinStock < 0) {
+      return res.status(400).json({ error: 'El stock mínimo debe ser un número finito mayor o igual a cero' });
+    }
+
+    const pId = productId !== undefined && productId !== null && String(productId).trim() !== '' ? parseInt(String(productId)) : null;
+    const sId = supplyId !== undefined && supplyId !== null && String(supplyId).trim() !== '' ? parseInt(String(supplyId)) : null;
+
+    if (!pId && !sId) {
+      return res.status(400).json({ error: 'Debe especificar un productId o supplyId válido' });
+    }
+
+    if (pId) {
+      if (isNaN(pId)) return res.status(400).json({ error: 'productId inválido' });
+      const product = await prisma.product.findUnique({ where: { id: pId } });
+      if (!product) return res.status(404).json({ error: `Producto con ID ${pId} no encontrado` });
+    }
+
+    if (sId) {
+      if (isNaN(sId)) return res.status(400).json({ error: 'supplyId inválido' });
+      const supply = await prisma.supply.findUnique({ where: { id: sId } });
+      if (!supply) return res.status(404).json({ error: `Insumo con ID ${sId} no encontrado` });
+    }
+
     const updated = await prisma.currentStock.upsert({
-      where: productId ? { productId: parseInt(productId) } : { supplyId: parseInt(supplyId) },
-      update: { minStock: parseFloat(minStock) },
+      where: pId ? { productId: pId } : { supplyId: sId! },
+      update: { minStock: parsedMinStock },
       create: {
-        productId: productId ? parseInt(productId) : null,
-        supplyId: supplyId ? parseInt(supplyId) : null,
-        itemType,
-        unit,
-        minStock: parseFloat(minStock),
+        productId: pId,
+        supplyId: sId,
+        itemType: itemType || (pId ? 'PRODUCTO' : 'INSUMO'),
+        unit: unit || (pId ? 'UN' : 'KG'),
+        minStock: parsedMinStock,
         stockActual: 0
       }
     });
@@ -135,15 +170,23 @@ app.put('/api/stock/price', authenticateToken, requireRoles('ADMIN'), async (req
     }
 
     if (productId) {
+      const pId = parseInt(String(productId));
+      if (isNaN(pId)) return res.status(400).json({ error: 'productId inválido' });
+      const product = await prisma.product.findUnique({ where: { id: pId } });
+      if (!product) return res.status(404).json({ error: `Producto con ID ${pId} no encontrado` });
       return res.json(await prisma.product.update({
-        where: { id: parseInt(productId) },
+        where: { id: pId },
         data: { price: parsedPrice }
       }));
     }
 
     if (supplyId) {
+      const sId = parseInt(String(supplyId));
+      if (isNaN(sId)) return res.status(400).json({ error: 'supplyId inválido' });
+      const supply = await prisma.supply.findUnique({ where: { id: sId } });
+      if (!supply) return res.status(404).json({ error: `Insumo con ID ${sId} no encontrado` });
       return res.json(await prisma.supply.update({
-        where: { id: parseInt(supplyId) },
+        where: { id: sId },
         data: { price: parsedPrice }
       }));
     }
@@ -163,7 +206,11 @@ app.get('/api/audit', authenticateToken, requireRoles('ADMIN', 'ENCARGADO_PLANTA
       orderBy: { date: 'desc' },
       take: 1000 // limit to last 1000 for performance
     });
-    res.json(logs);
+    const sanitizedLogs = logs.map(l => ({
+      ...l,
+      details: sanitizeAuditDetailsString(l.details)
+    }));
+    res.json(sanitizedLogs);
   } catch(e: any) {
     res.status(500).json({ error: e.message });
   }
@@ -178,7 +225,8 @@ app.get('/api/audit/export', authenticateToken, requireRoles('ADMIN'), async (re
     const header = 'Fecha;Accion;Entidad;Usuario ID;Detalles\n';
     const rows = logs.map(l => {
       const dateStr = l.date.toISOString();
-      const detailsStr = l.details ? String(l.details).replace(/;/g, ',').replace(/\n/g, ' ') : '';
+      const sanitized = sanitizeAuditDetailsString(l.details);
+      const detailsStr = sanitized ? sanitized.replace(/;/g, ',').replace(/\n/g, ' ') : '';
       return `${dateStr};${l.action};${l.entity};${l.userId || l.userStr || 'Sistema'};${detailsStr}`;
     }).join('\n');
     

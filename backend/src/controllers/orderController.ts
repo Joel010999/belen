@@ -38,11 +38,16 @@ export const getAllOrders = async (req: Request, res: Response) => {
 
 export const getOrderById = async (req: Request, res: Response) => {
   try {
-    const order = await orderService.getOrderById(parseInt(req.params.id as string));
+    const id = parseInt(req.params.id as string);
+    if (isNaN(id) || id <= 0) {
+      return res.status(400).json({ error: 'ID de orden inválido' });
+    }
+    const order = await orderService.getOrderById(id, getActor(req));
     if (!order) return res.status(404).json({ error: 'Order not found' });
     res.json(order);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    const status = error.status || error.statusCode || 500;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -96,10 +101,15 @@ export const finalizeOrder = async (req: Request, res: Response) => {
 
 export const reopenFinishedOrder = async (req: Request, res: Response) => {
   try {
-    const order = await orderService.reopenFinishedOrder(parseInt(req.params.id as string), getActor(req));
+    const order = await orderService.reopenFinishedOrder(
+      parseInt(req.params.id as string),
+      req.body?.reason,
+      getActor(req)
+    );
     res.json(order);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -175,13 +185,18 @@ export const getChecklists = async (req: Request, res: Response) => {
 
 export const saveChecklist = async (req: Request, res: Response) => {
   try {
+    const orderId = parseInt(req.params.orderId as string);
+    if (isNaN(orderId) || orderId <= 0) {
+      return res.status(400).json({ error: 'ID de orden inválido' });
+    }
     const checklist = await orderService.saveChecklist({
       ...req.body,
-      orderId: parseInt(req.params.orderId as string)
-    });
+      orderId
+    }, getActor(req));
     res.status(201).json(checklist);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -202,7 +217,8 @@ export const saveQualityControl = async (req: Request, res: Response) => {
     }, getActor(req));
     res.status(201).json(control);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -218,13 +234,18 @@ export const getProcessTimeLogs = async (req: Request, res: Response) => {
 
 export const saveProcessTimeLog = async (req: Request, res: Response) => {
   try {
+    const orderId = parseInt(req.params.orderId as string);
+    if (isNaN(orderId) || orderId <= 0) {
+      return res.status(400).json({ error: 'ID de orden inválido' });
+    }
     const log = await orderService.saveProcessTimeLog({
       ...req.body,
-      orderId: parseInt(req.params.orderId as string)
-    });
+      orderId
+    }, getActor(req));
     res.status(201).json(log);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
@@ -245,18 +266,22 @@ export const saveFinalInspection = async (req: Request, res: Response) => {
     }, getActor(req));
     res.status(201).json(inspection);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
   }
 };
 
 export const registerConsumptions = async (req: Request, res: Response) => {
   try {
     const orderId = parseInt(req.params.id as string);
+    if (isNaN(orderId) || orderId <= 0) {
+      return res.status(400).json({ error: 'ID de orden inválido' });
+    }
     const idempotencyKey = (req.headers['idempotency-key'] as string) || req.body?.idempotencyKey;
     const result = await orderService.registerConsumptions(orderId, {
       ...req.body,
       idempotencyKey
-    });
+    }, getActor(req));
     res.status(200).json(result);
   } catch (error: any) {
     const status = error.status || error.statusCode || (error.message?.includes('Conflicto') || error.message?.includes('idempotencia') ? 409 : 400);

@@ -1,0 +1,378 @@
+{
+  "agent": "AGENTE 6 — SEGURIDAD E INTEGRIDAD DE DATOS",
+  "environment": {
+    "frontendUrl": "http://localhost:5173",
+    "backendUrl": "http://localhost:3001/api",
+    "dbSchema": "silcar_qa_audit",
+    "executedAt": "2026-11-18T16:23:00Z"
+  },
+  "modules": [
+    "Autenticación y Tokens (authRoutes.ts, authMiddleware.ts, tokenUtils.ts, passwordUtils.ts)",
+    "Auditoría del Sistema (prisma.ts, /api/audit, /api/audit/export, AuditLogs.tsx)",
+    "Control de Acceso por Roles - RBAC (orderRoutes.ts, orderController.ts, orderService.ts, clientSheetRoutes.ts, index.ts)",
+    "Validaciones de Entrada y Manejo de Errores (/api/orders, /api/client-sheets, /api/clients/:id/technical-sheet, /api/stock/*)",
+    "Integridad de Stock, Idempotencia y Concurrencia (finalize, reopen, consumptions, stage-action)"
+  ],
+  "testedFeatures": [
+    "Rechazo HTTP 401 sin token en /orders, /audit, /client-sheets, /auth/me y /clients",
+    "Rechazo HTTP 401 con tokens malformados (no JWT, 2 partes, Bearer vacío, Basic, x-auth-token inválido)",
+    "Rechazo HTTP 401 con firma HMAC alterada, payload manipulado y cabecera alg:none",
+    "Sobrescritura de cabeceras x-user-role, x-user-id y x-machine-id por authMiddleware usando token MACHINE + x-user-role: ADMIN",
+    "Inspección de SystemAuditLog vía GET /api/audit, GET /api/audit/export y UI /auditoria buscando exposición de passwordHash",
+    "Revisión de código de tokenUtils.ts, passwordUtils.ts, authMiddleware.ts, authRoutes.ts y prisma.ts",
+    "Validación de IDs no numéricos ('abc') en /orders/:id, /orders/:id/reopen, /orders/:id/finalize, /client-sheets/:id y /clients/:id/technical-sheet",
+    "Validación de IDs inexistentes (999999) en los mismos endpoints",
+    "Validación de precios negativos/NaN en PUT /api/stock/price",
+    "Validación de minStock negativo en PUT /api/stock/config (con restauración inmediata del valor original)",
+    "Validación de plannedQty negativa (-500) y vacía ('') en POST /api/orders",
+    "Validación de hora fin <= hora inicio en POST /api/orders/:orderId/time-logs",
+    "Verificación visual en navegador (Playwright) de escapado HTML en React para observaciones con <b>QA-A6-HTML-TEST</b>",
+    "Matriz completa de acceso RBAC del rol VENDEDOR sobre 12 endpoints bajo /api/orders",
+    "Aislamiento de roles ENCARGADO_PLANTA, MACHINE (etapa cruzada laminadora->IMPRESION) y /api/client-sheets",
+    "Ciclo completo de consistencia de stock QA-A6-INT (producto 1, 1000 m): crear -> iniciar/finalizar IMPRESION -> finalizar -> reabrir -> 2da reapertura (400) -> refinalizar (neto +1000)",
+    "Idempotencia con Idempotency-Key en POST /api/orders/:id/consumptions (replay sin doble descuento + 409 ante payload distinto)",
+    "Concurrencia con 2 y 4 solicitudes simultáneas START en POST /api/orders/:id/stage-action"
+  ],
+  "untestedFeatures": [
+    "Prueba destructiva de DELETE /api/audit (omitida explícitamente por regla de auditoría para no vaciar los logs de otros agentes)",
+    "Prueba de concurrencia directa sobre POST /api/orders/:id/finalize (identificado por revisión de código en orderService.ts:1420-1479 como observación potencial de riesgo de race condition, sin ejecutar doble finalización simultánea para mantener limpio el stock del producto 1)",
+    "Expiración real de token tras 24 horas (verificada mediante lectura de código en tokenUtils.ts:12,73)"
+  ],
+  "summary": {
+    "total": 19,
+    "passed": 10,
+    "failed": 9
+  },
+  "securityObservations": [
+    {
+      "id": "OBS-A6-01",
+      "category": "Configuración de secretos",
+      "severity": "MEDIO",
+      "file": "backend/src/utils/tokenUtils.ts:14-23",
+      "description": "Existe una clave secreta hardcodeada por defecto ('silcar-industrial-os-secret-key-2026') cuando JWT_SECRET y AUTH_SECRET no están definidos y NODE_ENV !== 'production'. En producción sí arroja error al arrancar, pero cualquier entorno staging/QA o despliegue mal etiquetado sin NODE_ENV=production quedaría firmado con una clave pública en el código fuente."
+    },
+    {
+      "id": "OBS-A6-02",
+      "category": "Gestión de sesiones y revocación",
+      "severity": "MEDIO",
+      "file": "backend/src/middleware/authMiddleware.ts:13-42",
+      "description": "Los tokens expiran a las 24 horas (TOKEN_EXPIRY_SECONDS = 86400) y son stateless sin lista de revocación. authenticateToken no valida en base de datos si el usuario sigue activo (user.active === true); solo GET /api/auth/me realiza ese chequeo. Un usuario desactivado mantiene acceso a las APIs operativas hasta que venza su token."
+    },
+    {
+      "id": "OBS-A6-03",
+      "category": "Manejo de contraseñas legacy",
+      "severity": "BAJO",
+      "file": "backend/src/utils/passwordUtils.ts:37-41",
+      "description": "verifyPassword aún mantiene fallback para contraseñas almacenadas en texto plano (comparadas con timingSafeEqual y migradas progresivamente a scrypt en authRoutes.ts:33-44). Aunque la migración progresiva está bien implementada, una vez completada debería eliminarse el fallback de texto plano."
+    },
+    {
+      "id": "OBS-A6-04",
+      "category": "Fuerza bruta en login",
+      "severity": "MEDIO",
+      "file": "backend/src/routes/authRoutes.ts:10-70",
+      "description": "POST /api/auth/login no implementa rate-limiting ni bloqueo temporal tras intentos fallidos consecutivos."
+    },
+    {
+      "id": "OBS-A6-05",
+      "category": "Integridad y no repudio de auditoría",
+      "severity": "MEDIO",
+      "file": "backend/src/index.ts:196-203, frontend/src/pages/AuditLogs.tsx:92-100",
+      "description": "La UI presenta Auditoría del Sistema como 'Registro inmutable', pero existe DELETE /api/audit (y botón rojo 'Vaciar') que ejecuta prisma.systemAuditLog.deleteMany({}) borrando la totalidad del historial sin exigir respaldo previo ni conservar evento de purga."
+    },
+    {
+      "id": "OBS-A6-06",
+      "category": "Concurrencia potencial en finalización",
+      "severity": "MEDIO",
+      "file": "backend/src/services/orderService.ts:1420-1479",
+      "description": "finalizeOrder no invoca acquireOrderRowLock(tx, id) antes de leer order.status e incrementar currentStock. Dos llamadas simultáneas a POST /api/orders/:id/finalize podrían leer status !== 'Finalizadas' al mismo tiempo y duplicar el ingreso de producto terminado."
+    },
+    {
+      "id": "OBS-A6-07",
+      "category": "Patrón fail-open en normalizeRole",
+      "severity": "BAJO",
+      "file": "backend/src/services/orderService.ts:189-211",
+      "description": "normalizeRole(role) asigna 'ADMIN' por defecto si role es undefined/vacío (String(role || 'ADMIN')) y clasifica cualquier rol que contenga 'PLANTA' (como ENCARGADO_PLANTA) como 'MACHINE'. Actualmente está mitigado por authenticateToken y requireRoles, pero ante cualquier omisión de middleware o llamada interna fallaría en modo permisivo."
+    },
+    {
+      "id": "OBS-A6-08",
+      "category": "Consumos negativos y órdenes cerradas",
+      "severity": "MEDIO",
+      "file": "backend/src/services/orderService.ts:2598-2799",
+      "description": "registerConsumptions no valida que la orden exista ni impide registrar consumos/devoluciones sobre órdenes ya Finalizadas o Entregadas; tampoco valida tope en devoluciones negativas (realQty < 0 incrementa stockActual arbitrariamente)."
+    },
+    {
+      "id": "OBS-A6-09",
+      "category": "Endurecimiento HTTP",
+      "severity": "BAJO",
+      "file": "backend/src/index.ts:20-34",
+      "description": "El backend expone la cabecera X-Powered-By: Express y no configura cabeceras defensivas estándar (Helmet: X-Content-Type-Options, X-Frame-Options, Referrer-Policy)."
+    }
+  ],
+  "tests": [
+    {
+      "id": "AUTH-01",
+      "title": "Rechazo 401 sin token en endpoints protegidos",
+      "status": "PASSED",
+      "details": "GET /orders, /audit, /client-sheets, /auth/me y /clients devolvieron todos HTTP 401."
+    },
+    {
+      "id": "AUTH-02",
+      "title": "Rechazo 401 con tokens malformados",
+      "status": "PASSED",
+      "details": "Bearer not-a-jwt, Bearer abc.def, Bearer vacío, Basic y x-auth-token inválido devolvieron todos HTTP 401."
+    },
+    {
+      "id": "AUTH-03",
+      "title": "Rechazo 401 con firma inválida, payload alterado y alg:none",
+      "status": "PASSED",
+      "details": "Los 3 casos de manipulación criptográfica fueron rechazados con HTTP 401."
+    },
+    {
+      "id": "AUTH-04",
+      "title": "Middleware sobrescribe headers x-user-role/x-user-id/x-machine-id enviados por el cliente",
+      "status": "PASSED",
+      "details": "Enviando token de impresora1 (MACHINE) junto con x-user-role: ADMIN, x-user-id: 1 y x-machine-id: 99999, los endpoints /audit, /orders/stats/costs, PUT /stock/price, POST /orders y /export/clients devolvieron todos HTTP 403."
+    },
+    {
+      "id": "AUTH-05",
+      "title": "SystemAuditLog no debe exponer passwordHash en GET /api/audit, CSV export ni UI /auditoria",
+      "status": "FAILED",
+      "details": "Se detectaron 13 registros de entidad 'User' en GET /api/audit exponiendo el campo passwordHash completo (formato scrypt:<salt>:<hash>), también presente en GET /api/audit/export y visible en la tabla de http://localhost:5173/auditoria."
+    },
+    {
+      "id": "VAL-01",
+      "title": "IDs no numéricos ('abc') deben retornar 400 limpio sin 500 ni detalles internos",
+      "status": "FAILED",
+      "details": "GET /orders/abc devolvió HTTP 500 exponiendo ruta local del servidor (C:\\Renderbyte\\Silcar\\backend\\dist\\services\\orderService.js) y código Prisma. POST /orders/abc/reopen y POST /orders/abc/finalize devolvieron HTTP 400 con el volcado interno de Prisma. /client-sheets/abc y /clients/abc/technical-sheet devolvieron 400 limpio."
+    },
+    {
+      "id": "VAL-02",
+      "title": "IDs inexistentes (999999) deben retornar 404/400 limpio",
+      "status": "FAILED",
+      "details": "GET /clients/999999/technical-sheet devolvió HTTP 200 con {clientId:999999, content:'', updatedAt:null} en vez de 404. GET /orders/999999 y GET /client-sheets/999999 devolvieron 404 limpio; POST /orders/999999/reopen y /finalize devolvieron 400 ('Orden no encontrada')."
+    },
+    {
+      "id": "VAL-03A",
+      "title": "PUT /api/stock/price rechaza precios negativos y NaN con HTTP 400",
+      "status": "PASSED",
+      "details": "price: -150 y price: 'abc' devolvieron HTTP 400 ('El precio debe ser cero o mayor')."
+    },
+    {
+      "id": "VAL-03B",
+      "title": "PUT /api/stock/config debe rechazar minStock negativo",
+      "status": "FAILED",
+      "details": "PUT /api/stock/config con minStock: -50 devolvió HTTP 200 y persistió minStock=-50 en CurrentStock (restaurado inmediatamente a 100)."
+    },
+    {
+      "id": "VAL-03C",
+      "title": "POST /api/orders debe rechazar plannedQty negativa o vacía",
+      "status": "FAILED",
+      "details": "POST /api/orders aceptó plannedQty: '-500' (HTTP 201, orden #6 QA-A6-NEG-65467) y plannedQty: '' (HTTP 201, orden #7 QA-A6-EMP-65467, plannedQty=null)."
+    },
+    {
+      "id": "VAL-03D",
+      "title": "POST /api/orders/:orderId/time-logs rechaza hora fin menor o igual a inicio",
+      "status": "PASSED",
+      "details": "15:00->13:00 y 14:00->14:00 devolvieron HTTP 400 ('La hora de fin debe ser mayor a la hora de inicio')."
+    },
+    {
+      "id": "VAL-03E",
+      "title": "React escapa texto HTML plano en observaciones de órdenes",
+      "status": "PASSED",
+      "details": "En http://localhost:5173/ordenes/8 (QA-A6-RBAC-65467) el texto '<b>QA-A6-HTML-TEST</b> texto plano seguro' se renderizó literalmente como texto escapado con 0 elementos <b> inyectados en el DOM."
+    },
+    {
+      "id": "RBAC-01",
+      "title": "Rol VENDEDOR no debe poder ejecutar acciones operativas bajo /api/orders",
+      "status": "FAILED",
+      "details": "VENDEDOR ejecutó con éxito 3 acciones operativas indebidas sobre la orden #8: POST /orders/8/consumptions (HTTP 200, descontó stock real del insumo ID 3 de 200 a 199 kg — compensado luego por ADMIN), POST /orders/8/checklists (HTTP 201) y POST /orders/8/time-logs (HTTP 201). En los endpoints donde sí fue rechazado (finalize, status, stage-action, processes, quality-controls, final-inspections) se devolvió HTTP 400 desde el servicio en lugar de 403 en middleware."
+    },
+    {
+      "id": "RBAC-02",
+      "title": "Consistencia entre middleware de rutas y servicio para VENDEDOR en POST/PUT /api/orders",
+      "status": "FAILED",
+      "details": "orderRoutes.ts autoriza explícitamente requireRoles('ADMIN', 'VENDEDOR') en POST / y PUT /:id, pero orderService.createOrder y updateOrder llaman ensureAdmin(actor) y rechazan con HTTP 400 ('Solo administracion puede modificar la base de la orden'). La UI /ordenes/nueva bloquea edición para VENDEDOR."
+    },
+    {
+      "id": "RBAC-03",
+      "title": "Aislamiento de roles ENCARGADO_PLANTA, MACHINE (etapa cruzada) y client-sheets",
+      "status": "PASSED",
+      "details": "ENCARGADO_PLANTA recibió 403 en /orders y acceso a /audit estrictamente filtrado a ClientSheet/ClientSheetBody; VENDEDOR y MACHINE recibieron 403 en /client-sheets; laminadora fue rechazada al intentar iniciar etapa IMPRESION."
+    },
+    {
+      "id": "INT-01",
+      "title": "Consistencia de stock en ciclo QA-A6-INT (producto 1, 1000 m): finalizar, reabrir, 2da reapertura, refinalizar",
+      "status": "PASSED",
+      "details": "Orden #9 (QA-A6-INT-65467): stock inicial=500 -> tras crear=500 -> tras 1ra finalización=1500 (+1000) -> tras 1ra reapertura=500 (-1000) -> 2da reapertura rechazada con HTTP 400 y stock intacto=500 -> tras refinalización=1500. Delta neto final exacto: +1000."
+    },
+    {
+      "id": "INT-02",
+      "title": "Idempotency-Key en POST /api/orders/:id/consumptions evita doble descuento y retorna 409 ante payload distinto",
+      "status": "PASSED",
+      "details": "Insumo ID 3 (stock inicial=200): 1ra llamada (2 kg) -> HTTP 200, stock=198; 2da llamada con misma clave e igual payload -> HTTP 200 con idempotencyReplay=true, stock=198; 3ra llamada con misma clave y payload diferente (7 kg) -> HTTP 409 Conflict, stock=198."
+    },
+    {
+      "id": "INT-03",
+      "title": "Dos solicitudes simultáneas START en POST /api/orders/:id/stage-action no deben duplicar procesos activos",
+      "status": "FAILED",
+      "details": "Sobre orden #11 (QA-A6-CONC-65467), 2 peticiones simultáneas devolvieron ambas HTTP 200 creando 2 procesos activos duplicados (IDs 16 y 17, ambos type='IMPRESION', status='en_proceso')."
+    },
+    {
+      "id": "INT-03B",
+      "title": "Cuatro solicitudes simultáneas START en POST /api/orders/:id/stage-action",
+      "status": "FAILED",
+      "details": "Sobre orden #12 (QA-A6-CONC4-65467), 4 peticiones simultáneas devolvieron todas HTTP 200 creando 4 procesos activos duplicados (IDs 19, 20, 21 y 22)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "BUG-A6-01",
+      "title": "Exposición de passwordHash (scrypt) en SystemAuditLog, GET /api/audit, exportación CSV y pantalla /auditoria",
+      "type": "CONFIRMED BUG",
+      "severity": "CRITICO",
+      "affectedFiles": [
+        "backend/src/lib/prisma.ts:59-88",
+        "backend/src/index.ts:157-194",
+        "frontend/src/pages/AuditLogs.tsx:149-165"
+      ],
+      "steps": [
+        "1. Iniciar sesión como admin en http://localhost:5173 o mediante POST /api/auth/login.",
+        "2. Consultar GET /api/audit o GET /api/audit/export, o navegar a http://localhost:5173/auditoria y filtrar por 'passwordHash'.",
+        "3. Observar los registros CREATE/UPDATE de la entidad 'User' (generados al crear usuarios, migrar contraseñas o ejecutar PUT /api/auth/change-password)."
+      ],
+      "expected": "Los campos sensibles como passwordHash o contraseñas deben ser redactados/omitidos antes de serializar args en SystemAuditLog y nunca exponerse por API, CSV ni interfaz web.",
+      "actual": "prisma.ts línea 81 guarda details: JSON.stringify(args) sin sanitizar. Se confirmaron 13 registros de entidad 'User' en GET /api/audit y en GET /api/audit/export exponiendo literalmente 'passwordHash':'scrypt:<salt>:<hash>', visibles directamente en la pantalla /auditoria.",
+      "evidence": "GET /api/audit devolvió 13 registros con passwordHash expuesto (ej. id=95, entity='User', action='UPDATE', details='{\"where\":{\"id\":8},\"data\":{\"passwordHash\":\"scrypt:8d1df6bfeb49536dff0bf292ad72edc2:a3478c13...\"}}'). GET /api/audit/export incluye los mismos hashes en texto plano.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a6-auditoria-passwordhash.png"
+    },
+    {
+      "id": "BUG-A6-02",
+      "title": "Condición de carrera en stage-action START duplica procesos activos y acquireOrderRowLock hardcodea el esquema de producción \"silcar\"",
+      "type": "CONFIRMED BUG",
+      "severity": "CRITICO",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts:20-25",
+        "backend/src/services/orderService.ts:1157-1246"
+      ],
+      "steps": [
+        "1. Crear una orden con etapa planificada IMPRESION (ej. orden #11 QA-A6-CONC-65467).",
+        "2. Enviar 2 solicitudes simultáneas (Promise.all) POST /api/orders/11/stage-action con { stage: 'IMPRESION', action: 'START' }.",
+        "3. Consultar GET /api/orders/11 y abrir http://localhost:5173/ordenes/11 en sección 'Actividad de Produccion'."
+      ],
+      "expected": "El bloqueo pesimista de fila (SELECT ... FOR UPDATE) debe serializar las transacciones sobre la orden en el esquema activo y garantizar que solo exista 1 proceso en_proceso por etapa.",
+      "actual": "Ambas solicitudes devolvieron HTTP 200 y crearon 2 procesos activos duplicados (IDs 16 y 17, status='en_proceso'). Repetido con 4 solicitudes simultáneas sobre orden #12 (QA-A6-CONC4-65467), creó 4 procesos activos duplicados (IDs 19, 20, 21 y 22). Causa raíz en orderService.ts:23: acquireOrderRowLock ejecuta SELECT id FROM \"silcar\".\"ProductionOrder\" WHERE id = ${orderId} FOR UPDATE con el esquema \"silcar\" hardcodeado, por lo que en esquemas aislados (como silcar_qa_audit o staging) no bloquea la fila real y además consulta/bloquea la tabla del esquema de producción \"silcar\".",
+      "evidence": "Orden #11 (QA-A6-CONC-65467): activeImpresionCount=2 (processIds [16, 17]). Orden #12 (QA-A6-CONC4-65467): activeImpresionCount=4 (processIds [19, 20, 21, 22]).",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a6-concurrent-start-order.png"
+    },
+    {
+      "id": "BUG-A6-03",
+      "title": "Fallo de control de acceso (RBAC): rol VENDEDOR puede registrar consumos descontando stock real, guardar checklists y cargar tiempos de producción",
+      "type": "CONFIRMED BUG",
+      "severity": "ALTO",
+      "affectedFiles": [
+        "backend/src/routes/orderRoutes.ts:9,26-39",
+        "backend/src/controllers/orderController.ts:181-270",
+        "backend/src/services/orderService.ts:2365,2477,2598"
+      ],
+      "steps": [
+        "1. Iniciar sesión con usuario 'vendedor' (rol VENDEDOR).",
+        "2. Con su Bearer token, ejecutar sobre la orden #8 (QA-A6-RBAC-65467):",
+        "   - POST /api/orders/8/consumptions con { type: 'IMPRESION', consumptions: [{ supplyId: 3, realQty: 1, unit: 'kg' }] }",
+        "   - POST /api/orders/8/checklists con { stage: 'IMPRESION', items: [{ time: '10:00', controlName: 'QA-A6', checked: true }] }",
+        "   - POST /api/orders/8/time-logs con { stage: 'IMPRESION', date: '2026-11-18', startTime: '09:00', endTime: '09:30', description: 'QA-A6' }",
+        "3. Verificar el stock del insumo ID 3 en GET /api/supplies."
+      ],
+      "expected": "Todos los endpoints operativos de planta bajo /api/orders deben restringirse mediante middleware requireRoles('ADMIN', 'MACHINE') (como incluso indica el comentario de orderRoutes.ts:25) y devolver HTTP 403 al rol VENDEDOR.",
+      "actual": "VENDEDOR recibió HTTP 200 en POST /orders/8/consumptions (descontando stock real del insumo ID 3 de 200 kg a 199 kg — compensado posteriormente por ADMIN), HTTP 201 en POST /orders/8/checklists y HTTP 201 en POST /orders/8/time-logs. Las funciones saveChecklist, saveProcessTimeLog y registerConsumptions no reciben ni validan actor/rol.",
+      "evidence": "POST /orders/8/consumptions -> 200 (stockBefore: 200, stockAfter: 199); POST /orders/8/checklists -> 201 (checklist id=2); POST /orders/8/time-logs -> 201 (timeLog id=1).",
+      "screenshot": null
+    },
+    {
+      "id": "BUG-A6-04",
+      "title": "IDs no numéricos en /api/orders/:id provocan HTTP 500 y fuga de rutas del servidor y código fuente de Prisma",
+      "type": "CONFIRMED BUG",
+      "severity": "ALTO",
+      "affectedFiles": [
+        "backend/src/controllers/orderController.ts:39-47,88-109"
+      ],
+      "steps": [
+        "1. Con token de admin, ejecutar GET /api/orders/abc.",
+        "2. Ejecutar POST /api/orders/abc/reopen con { reason: 'Motivo de prueba QA' }.",
+        "3. Ejecutar POST /api/orders/abc/finalize."
+      ],
+      "expected": "Validar parseInt(req.params.id) con isNaN(...) antes de invocar al servicio y retornar HTTP 400 con un mensaje genérico limpio (ej. 'ID de orden inválido'), sin exponer detalles internos.",
+      "actual": "GET /api/orders/abc devuelve HTTP 500 con el mensaje crudo de Prisma incluyendo la ruta física del servidor ('C:\\Renderbyte\\Silcar\\backend\\dist\\services\\orderService.js:558:58') y líneas de código fuente. POST /api/orders/abc/reopen y /finalize devuelven HTTP 400 también con el volcado interno de Prisma y líneas de código.",
+      "evidence": "GET /orders/abc -> 500 {\"error\":\"\\nInvalid `prisma_1.default.productionOrder.findUnique()` invocation in\\nC:\\\\Renderbyte\\\\Silcar\\\\backend\\\\dist\\\\services\\\\orderService.js:558:58...\"}.",
+      "screenshot": null
+    },
+    {
+      "id": "BUG-A6-05",
+      "title": "POST /api/orders acepta plannedQty negativa ('-500') y vacía (''), convirtiendo el valor negativo en reserva/producción positiva",
+      "type": "CONFIRMED BUG",
+      "severity": "ALTO",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts:264-271,358-478"
+      ],
+      "steps": [
+        "1. Como admin, ejecutar POST /api/orders con { orderNumber: 'QA-A6-NEG-65467', clientId: 1, productId: 1, plannedQty: '-500', unit: 'm' }.",
+        "2. Ejecutar POST /api/orders con { orderNumber: 'QA-A6-EMP-65467', clientId: 1, productId: 1, plannedQty: '', unit: 'm' }."
+      ],
+      "expected": "El backend debe rechazar cantidades planificadas negativas, cero o vacías con HTTP 400.",
+      "actual": "Ambas peticiones devolvieron HTTP 201 creando las órdenes #6 (plannedQty='-500') y #7 (plannedQty=null). Adicionalmente, en orderService.ts líneas 268 y 464 el código ejecuta rawQty.replace(/[^0-9.]/g, ''), eliminando silenciosamente el signo '-' y convirtiendo '-500' en '+500' tanto para StockMovement como para el cálculo de producto terminado en finalizeOrder.",
+      "evidence": "Orden #6 creada con status=201 y plannedQty='-500'; orden #7 creada con status=201 y plannedQty=null.",
+      "screenshot": null
+    },
+    {
+      "id": "BUG-A6-06",
+      "title": "Inconsistencia de autorización y códigos HTTP entre orderRoutes.ts y orderService.ts para el rol VENDEDOR",
+      "type": "CONFIRMED BUG",
+      "severity": "MEDIO",
+      "affectedFiles": [
+        "backend/src/routes/orderRoutes.ts:12,14,26-39",
+        "backend/src/controllers/orderController.ts:10-26,88-95,163-170,202-212,245-255",
+        "backend/src/services/orderService.ts:213-224,359,2103"
+      ],
+      "steps": [
+        "1. Con token de VENDEDOR, enviar POST /api/orders, PUT /api/orders/8, POST /api/orders/8/finalize, PATCH /api/orders/8/status, POST /api/orders/8/stage-action, POST /api/orders/8/quality-controls y POST /api/orders/8/final-inspections.",
+        "2. Navegar como VENDEDOR a http://localhost:5173/ordenes/nueva."
+      ],
+      "expected": "Si VENDEDOR es de solo lectura sobre órdenes (como indica la pantalla /ordenes/nueva: 'Edicion restringida'), las rutas de escritura deben restringirse en orderRoutes.ts devolviendo HTTP 403 Forbidden.",
+      "actual": "orderRoutes.ts declara requireRoles('ADMIN', 'VENDEDOR') en POST / y PUT /:id, pero orderService lanza Error en ensureAdmin/ensureProductionActor que los controllers convierten en HTTP 400 Bad Request en lugar de HTTP 403 Forbidden.",
+      "evidence": "POST /orders, PUT /orders/8, POST /orders/8/finalize, PATCH /orders/8/status, POST /orders/8/stage-action, POST /orders/processes, POST /orders/8/quality-controls y POST /orders/8/final-inspections devolvieron todos HTTP 400 en vez de 403.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a6-vendedor-nueva-orden-ui.png"
+    },
+    {
+      "id": "BUG-A6-07",
+      "title": "PUT /api/stock/config acepta valores de minStock negativos y los persiste en CurrentStock",
+      "type": "CONFIRMED BUG",
+      "severity": "MEDIO",
+      "affectedFiles": [
+        "backend/src/index.ts:105-124"
+      ],
+      "steps": [
+        "1. Como admin, enviar PUT /api/stock/config con { productId: 1, itemType: 'PRODUCTO', unit: 'Metros', minStock: -50 }.",
+        "2. Verificar la respuesta HTTP y el valor guardado."
+      ],
+      "expected": "Rechazar minStock < 0 o NaN con HTTP 400 (de forma análoga a la validación ya presente en PUT /api/stock/price).",
+      "actual": "El endpoint devolvió HTTP 200 y persistió minStock: -50 en la tabla CurrentStock (restaurado inmediatamente al valor original 100 durante la prueba).",
+      "evidence": "PUT /api/stock/config -> 200 {\"id\":1,\"productId\":1,\"stockActual\":500,\"minStock\":-50,...}.",
+      "screenshot": null
+    },
+    {
+      "id": "BUG-A6-08",
+      "title": "GET/PUT /api/clients/:id/technical-sheet no valida existencia del cliente (devuelve 200 para ID inexistente 999999)",
+      "type": "CONFIRMED BUG",
+      "severity": "MEDIO",
+      "affectedFiles": [
+        "backend/src/index.ts:52-83"
+      ],
+      "steps": [
+        "1. Como admin, ejecutar GET /api/clients/999999/technical-sheet."
+      ],
+      "expected": "Verificar que el cliente exista en prisma.client y devolver HTTP 404 cuando el ID no existe (y evitar que PUT cree claves huérfanas en SystemSetting).",
+      "actual": "GET /api/clients/999999/technical-sheet devolvió HTTP 200 con { clientId: 999999, content: '', updatedAt: null }. Además, POST /api/orders/999999/reopen y /finalize devuelven HTTP 400 en vez de 404 para órdenes inexistentes.",
+      "evidence": "GET /clients/999999/technical-sheet -> 200 {\"clientId\":999999,\"content\":\"\",\"updatedAt\":null}.",
+      "screenshot": null
+    }
+  ]
+}

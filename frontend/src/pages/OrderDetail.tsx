@@ -15,9 +15,12 @@ import {
   FlaskConical,
   Truck,
   Plus,
-  Trash2
+  Trash2,
+  RotateCcw,
+  History
 } from 'lucide-react';
 import { FormSection } from '../components/FormSection';
+import { ReopenOrderModal } from '../components/ReopenOrderModal';
 import {
   formatDateAR,
   formatDateOnlyAR,
@@ -148,6 +151,10 @@ export const OrderDetail: React.FC = () => {
   const [loadingSheet, setLoadingSheet] = useState(false);
   const [savingSheet, setSavingSheet] = useState(false);
   const [showSheetModal, setShowSheetModal] = useState(false);
+  const [showReopenModal, setShowReopenModal] = useState(false);
+  const [reopeningOrder, setReopeningOrder] = useState(false);
+  const [reopenError, setReopenError] = useState<string | null>(null);
+  const [reopenSuccess, setReopenSuccess] = useState<string | null>(null);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -292,6 +299,23 @@ export const OrderDetail: React.FC = () => {
     }
   };
 
+  const handleConfirmReopen = async (reason: string) => {
+    if (!order?.id) return;
+    setReopeningOrder(true);
+    setReopenError(null);
+    setReopenSuccess(null);
+    try {
+      await api.post(`/orders/${order.id}/reopen`, { reason });
+      await refreshOrder();
+      setShowReopenModal(false);
+      setReopenSuccess(`Orden #${order.orderNumber} reabierta correctamente. Ya se encuentra habilitada para continuar trabajando.`);
+    } catch (e: any) {
+      setReopenError(e.response?.data?.error || 'No se pudo reabrir la orden');
+    } finally {
+      setReopeningOrder(false);
+    }
+  };
+
   const saveChecklist = async () => {
     setSavingChecklist(true);
     try {
@@ -424,20 +448,39 @@ export const OrderDetail: React.FC = () => {
             </button>
           )}
           {user?.role === 'ADMIN' && order.status === 'Finalizadas' && (
-            <button
-              onClick={handleMarkDelivered}
-              className="btn"
-              style={{
-                display: 'flex', alignItems: 'center', gap: '0.75rem',
-                padding: '1rem 2rem', fontSize: '1rem', fontWeight: 700,
-                backgroundColor: '#f59e0b', color: '#111827', border: 'none', cursor: 'pointer', borderRadius: '8px'
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <Truck size={20} />
-                <span>PRODUCTO ENTREGADO</span>
-              </span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setReopenError(null);
+                  setShowReopenModal(true);
+                }}
+                className="btn"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.75rem',
+                  padding: '1rem 1.75rem', fontSize: '1rem', fontWeight: 800,
+                  backgroundColor: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24',
+                  border: '1px solid #f59e0b', cursor: 'pointer', borderRadius: '8px'
+                }}
+              >
+                <RotateCcw size={20} />
+                <span>Reabrir orden</span>
+              </button>
+              <button
+                onClick={handleMarkDelivered}
+                className="btn"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.75rem',
+                  padding: '1rem 2rem', fontSize: '1rem', fontWeight: 700,
+                  backgroundColor: '#f59e0b', color: '#111827', border: 'none', cursor: 'pointer', borderRadius: '8px'
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <Truck size={20} />
+                  <span>PRODUCTO ENTREGADO</span>
+                </span>
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -472,6 +515,31 @@ export const OrderDetail: React.FC = () => {
           )}
         </div>
       </div>
+
+      {reopenSuccess && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '1.5rem',
+            backgroundColor: 'rgba(34, 197, 94, 0.12)',
+            borderColor: 'var(--success)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '1rem'
+          }}
+        >
+          <span style={{ color: '#86efac', fontWeight: 700 }}>{reopenSuccess}</span>
+          <Link
+            to="/produccion"
+            className="btn btn-primary"
+            style={{ textDecoration: 'none', fontWeight: 700, padding: '0.6rem 1.1rem' }}
+          >
+            Continuar en Operación en Planta
+          </Link>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '2rem', alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -733,6 +801,40 @@ export const OrderDetail: React.FC = () => {
             </div>
           </FormSection>
 
+          {order.reopenHistory && order.reopenHistory.length > 0 && (
+            <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
+              <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <History size={18} color="#fbbf24" />
+                Historial de Reaperturas ({order.reopenHistory.length})
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {order.reopenHistory.map((entry: any) => (
+                  <div
+                    key={entry.id}
+                    style={{
+                      padding: '0.85rem',
+                      backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                      border: '1px solid rgba(245, 158, 11, 0.25)',
+                      borderRadius: '8px',
+                      fontSize: '0.85rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                      <strong style={{ color: '#fbbf24' }}>{entry.adminName}</strong>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{formatDateTimeAR(entry.date)}</span>
+                    </div>
+                    <p style={{ margin: '0 0 0.35rem 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      Estado: <b>{entry.previousStatus}</b> → <b style={{ color: '#86efac' }}>{entry.newStatus}</b>
+                    </p>
+                    <p style={{ margin: 0, color: 'var(--text-main)' }}>
+                      Motivo: {entry.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {order.processes && order.processes.length > 0 && (
             <div className="card">
               <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -968,6 +1070,17 @@ export const OrderDetail: React.FC = () => {
           </div>
         </ModalShell>
       )}
+      <ReopenOrderModal
+        open={showReopenModal}
+        orderNumber={order.orderNumber}
+        loading={reopeningOrder}
+        error={reopenError}
+        onCancel={() => {
+          setShowReopenModal(false);
+          setReopenError(null);
+        }}
+        onConfirm={handleConfirmReopen}
+      />
     </div>
   );
 };

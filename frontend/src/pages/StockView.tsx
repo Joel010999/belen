@@ -55,28 +55,37 @@ export const StockView: React.FC = () => {
     }, []);
 
     const updateMinStock = async (item: any, newMin: string) => {
+        const parsed = parseFloat(newMin);
+        if (Number.isNaN(parsed) || parsed < 0) {
+            alert('El stock mínimo debe ser un número mayor o igual a 0');
+            return;
+        }
         try {
             await api.put('/stock/config', {
                 productId: item.category === 'PRODUCTO' ? item.id : null,
                 supplyId: item.category !== 'PRODUCTO' ? item.id : null,
                 itemType: item.category,
                 unit: item.unit || 'UN',
-                minStock: newMin
+                minStock: parsed
             });
-            setItems(prev => prev.map(i => i.id === item.id && i.category === item.category ? { ...i, minStock: parseFloat(newMin) } : i));
-        } catch (e) {
-            alert('Error al actualizar el stock mínimo');
+            setItems(prev => prev.map(i => i.id === item.id && i.category === item.category ? { ...i, minStock: parsed } : i));
+        } catch (e: any) {
+            alert(e?.response?.data?.error || 'Error al actualizar el stock mínimo');
         }
     };
 
     const updatePrice = async (item: any, newPrice: string) => {
+        const parsedPrice = newPrice === '' ? null : parseFloat(newPrice.replace(',', '.'));
+        if (parsedPrice !== null && (Number.isNaN(parsedPrice) || parsedPrice < 0)) {
+            alert('El precio debe ser un número mayor o igual a 0');
+            return;
+        }
         try {
             await api.put('/stock/price', {
                 productId: item.category === 'PRODUCTO' ? item.id : null,
                 supplyId: item.category !== 'PRODUCTO' ? item.id : null,
                 price: newPrice
             });
-            const parsedPrice = newPrice === '' ? null : parseFloat(newPrice.replace(',', '.'));
             setItems(prev => prev.map(i => i.id === item.id && i.category === item.category ? { ...i, price: Number.isFinite(parsedPrice) ? parsedPrice : null } : i));
         } catch (e: any) {
             alert(e?.response?.data?.error || 'Error al actualizar el precio');
@@ -183,6 +192,7 @@ export const StockView: React.FC = () => {
                                     <td data-label="Stock Mínimo">
                                         <input 
                                             type="number" 
+                                            min="0"
                                             defaultValue={item.minStock} 
                                             onBlur={(e) => updateMinStock(item, e.target.value)}
                                             className="input" 
@@ -201,6 +211,7 @@ export const StockView: React.FC = () => {
                                         {canEditPrices ? (
                                             <input
                                                 type="number"
+                                                min="0"
                                                 step="0.01"
                                                 defaultValue={item.price ?? ''}
                                                 onBlur={(e) => updatePrice(item, e.target.value)}

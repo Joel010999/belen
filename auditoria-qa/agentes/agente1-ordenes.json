@@ -1,0 +1,513 @@
+{
+  "agent": "AGENTE 1 — ÓRDENES DE TRABAJO",
+  "environment": {
+    "frontend": "http://localhost:5173",
+    "backend": "http://localhost:3001/api",
+    "databaseSchema": "silcar_qa_audit",
+    "browser": "Playwright Chromium (channel: chrome, headless)",
+    "executedAt": "2026-11-18T16:30:00Z"
+  },
+  "modules": [
+    "Creación de Órdenes (/ordenes/nueva)",
+    "Edición de Órdenes (/ordenes/editar/:id)",
+    "Detalle de Orden (/ordenes/:id)",
+    "Listado y Filtros de Órdenes (/ordenes)",
+    "Histórico de Órdenes y Filtros de Fecha (/historial)",
+    "Operación en Planta (/produccion)",
+    "Flujo Completo de Reapertura de Órdenes Finalizadas (12 pasos)"
+  ],
+  "testedFeatures": [
+    "Validación de campos obligatorios (HTML5 required, espacios en blanco en operadores, al menos 1 máquina, validación de fecha inválida 31/02/2026 en DateInputAR)",
+    "Carga de múltiples productos (agregar/eliminar) y sincronización automática de Metros Totales a Imprimir",
+    "Secuencia de colores: 4 filas independientes, eliminación de 2.ª fila, renumeración 1°/2°/3° y persistencia de colorName, formula, lotNumber y changesToConsider",
+    "Fecha de entrega en formato argentino DD/MM/AAAA (25/11/2026 y edición a 30/11/2026) sin corrimiento de día UTC/local",
+    "Modal de Ficha Técnica del Cliente desde OrderForm y persistencia en /api/clients/:id/technical-sheet",
+    "Edición completa de orden en /ordenes/editar/:id con recarga y verificación de persistencia",
+    "Asignación de máquinas y ciclo completo de estados: Órdenes por realizar -> En proceso -> Finalizadas -> Entregadas + bloqueo de transiciones inválidas",
+    "Filtros en /ordenes (búsqueda, estado, máquina, mes) y /historial (búsqueda, estado, fechas DD/MM/AAAA)",
+    "Eliminación de orden descartable QA-A1-DEL por Admin y bloqueo 403 para operario",
+    "Prueba integral de 12 pasos de Reapertura de Órdenes (creación, carga de producción, tiempos 24h, checklist, calidad, finalización, bloqueos en Finalizadas, RBAC operario/vendedor 403, reapertura con motivo obligatorio, Historial de Reaperturas + /api/audit REOPEN, continuación de carga, conservación íntegra de datos y refinalización sin duplicación de stock)"
+  ],
+  "untestedFeatures": [
+    "Exportación CSV y exportación Alegón desde /ordenes y /historial (fuera del alcance asignado al Agente 1)",
+    "Etapas Laminación, Refilado y Confección en ejecución UI completa en /produccion (aunque el análisis del payload en ProductionProcess.tsx confirma el mismo patrón de bug de specificData para todas las etapas)"
+  ],
+  "summary": {
+    "total": 35,
+    "passed": 29,
+    "failed": 6,
+    "skipped": 0,
+    "confirmedBugs": 6,
+    "potentialIssues": 2,
+    "bySeverity": {
+      "CRITICO": 1,
+      "ALTO": 4,
+      "MEDIO": 2,
+      "BAJO": 1
+    }
+  },
+  "tests": [
+    {
+      "id": "T1.1a",
+      "module": "Creación de Orden",
+      "name": "Validación HTML5 de campos obligatorios vacíos",
+      "status": "PASSED",
+      "expected": "Formulario vacío es inválido y marca como required operatorsText, orderNumber, clientId, deliveryDate, producto y cantidad",
+      "actual": "isValidEmpty=false, required=[\"operatorsText\",\"orderNumber\",\"clientId\",\"deliveryDate\",\"SELECT\",\"INPUT\"]"
+    },
+    {
+      "id": "T1.1b",
+      "module": "Creación de Orden",
+      "name": "Validación de operadores solo con espacios en blanco",
+      "status": "PASSED",
+      "expected": "Muestra error de personal u observación de turno obligatorio",
+      "actual": "Mostró alerta: 'Debe registrar el personal u observacion de turno que acompana la orden.'"
+    },
+    {
+      "id": "T1.1c",
+      "module": "Creación de Orden",
+      "name": "Validación de máquinas planificadas obligatorias",
+      "status": "PASSED",
+      "expected": "Bloquea envío y muestra alerta cuando hay 0 máquinas seleccionadas",
+      "actual": "Mostró alerta: 'Debe asignar al menos una maquina planificada.'",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t1-validation-machines.png"
+    },
+    {
+      "id": "T1.1d",
+      "module": "Creación de Orden",
+      "name": "Validación de fecha calendario inválida en DateInputAR (31/02/2026)",
+      "status": "PASSED",
+      "expected": "Rechaza fecha inexistente con customValidity DD/MM/AAAA",
+      "actual": "validationMessage=\"Ingrese una fecha válida en formato DD/MM/AAAA\""
+    },
+    {
+      "id": "T1.2a",
+      "module": "Creación de Orden",
+      "name": "Múltiples productos: agregar filas y sincronizar metros automáticamente",
+      "status": "PASSED",
+      "expected": "Metros totales se sincronizan al cargar cantidades: 1000 -> 1500 -> 1800",
+      "actual": "metersAfter1=1000, metersAfter2=1500, metersAfter3=1800"
+    },
+    {
+      "id": "T1.2b",
+      "module": "Creación de Orden",
+      "name": "Eliminar fila de producto recalcula Metros Totales a Imprimir",
+      "status": "FAILED",
+      "expected": "Al eliminar el 3.er producto (300 m), Metros Totales debe recalcularse a 1500 m",
+      "actual": "Quedaron 2 productos (1000 + 500), pero technicalSpec.meters quedó desincronizado en 1800",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-remove-product-meters-desync.png"
+    },
+    {
+      "id": "T1.3a",
+      "module": "Creación de Orden",
+      "name": "Secuencia de colores: 4 filas independientes, borrar 2.ª y renumerar 1°, 2°, 3°",
+      "status": "PASSED",
+      "expected": "4 filas -> eliminar fila 2 -> quedan 3 filas renumeradas 1°, 2°, 3° conservando datos exactos de filas 1, 3 y 4",
+      "actual": "count4=4, countAfterDel=3, filas=[1° Cyan QA 1, 2° Magenta QA 3, 3° Blanco QA 4] con todos los campos intactos",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t1-color-sequence.png"
+    },
+    {
+      "id": "T1.3b",
+      "module": "Creación de Orden",
+      "name": "Persistencia de secuencia de colores en BD y recuperación por API",
+      "status": "PASSED",
+      "expected": "Se guardan y recuperan sequence, colorName, formula, lotNumber y changesToConsider de las 3 filas",
+      "actual": "3 filas persistidas y recuperadas exactamente en GET /api/orders/:id"
+    },
+    {
+      "id": "T1.4a",
+      "module": "Creación de Orden",
+      "name": "Entrada de fecha en formato argentino DD/MM/AAAA (25/11/2026)",
+      "status": "PASSED",
+      "expected": "DateInputAR formatea y mantiene 25/11/2026",
+      "actual": "Input mostró exactamente '25/11/2026'"
+    },
+    {
+      "id": "T1.4b",
+      "module": "Creación de Orden",
+      "name": "Persistencia y visualización de fecha 25/11/2026 sin corrimiento de día",
+      "status": "PASSED",
+      "expected": "API guarda 2026-11-25T00:00:00.000Z y /ordenes/:id muestra 25/11/2026",
+      "actual": "API deliveryDate=2026-11-25T00:00:00.000Z; UI /ordenes/:id mostró 'Fecha Entrega: 25/11/2026'",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t1-order-detail.png"
+    },
+    {
+      "id": "T1.5",
+      "module": "Creación de Orden",
+      "name": "Ficha técnica del cliente desde modal en OrderForm",
+      "status": "PASSED",
+      "expected": "Permite abrir modal, escribir ficha técnica, guardar y persistir en /api/clients/1/technical-sheet",
+      "actual": "Guardado exitoso (HTTP 200), alerta de confirmación y contenido verificado en GET /api/clients/1/technical-sheet",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t1-client-sheet-modal.png"
+    },
+    {
+      "id": "T1.6",
+      "module": "Permisos Órdenes",
+      "name": "Consistencia de permisos para rol VENDEDOR en POST /api/orders",
+      "status": "FAILED",
+      "expected": "Si VENDEDOR no está autorizado debe recibir 403 en middleware; si está autorizado debe responder 201",
+      "actual": "orderRoutes permite VENDEDOR con requireRoles('ADMIN','VENDEDOR'), pero orderService.ensureAdmin lo rechaza con HTTP 400: {\"error\":\"Solo administracion puede modificar la base de la orden\"}"
+    },
+    {
+      "id": "T2.1a",
+      "module": "Edición de Orden",
+      "name": "Carga intacta de todos los campos en /ordenes/editar/:id",
+      "status": "PASSED",
+      "expected": "OrderForm en modo edición precarga número, cliente, fecha 25/11/2026, operadores, IMP1, 2 productos y 3 colores",
+      "actual": "Todos los campos cargaron intactos (orderNumber=QA-A1-001-0216, deliveryDate=25/11/2026, imp1Checked=true, productCount=2, colorCount=3)"
+    },
+    {
+      "id": "T2.1b",
+      "module": "Edición de Orden",
+      "name": "Edición de fecha entrega (30/11/2026), 4.ª fila de color y Cambios + verificación tras recarga",
+      "status": "PASSED",
+      "expected": "Cambios guardados mediante PUT /api/orders/:id persisten al recargar /ordenes/editar/:id y en API",
+      "actual": "Tras recarga: deliveryDate=30/11/2026 (API 2026-11-30), colorCount=4, row1Changes='Cambio 1 EDITADO QA', row4='Negro Pantone QA 4 / Subir anilox 400'",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t2-edit-persisted.png"
+    },
+    {
+      "id": "T3.1a",
+      "module": "Estados de Orden",
+      "name": "Bloqueo de transición inválida (Órdenes por realizar -> Entregadas)",
+      "status": "PASSED",
+      "expected": "PATCH /api/orders/:id/status rechaza pasar directamente a Entregadas con HTTP 400",
+      "actual": "HTTP 400: {\"error\":\"Solo se puede marcar como Entregada una orden Finalizada\"}"
+    },
+    {
+      "id": "T3.1b",
+      "module": "Estados de Orden",
+      "name": "Ciclo completo de estados: Por realizar -> En proceso -> Finalizadas -> Entregadas",
+      "status": "PASSED",
+      "expected": "La orden transiciona correctamente por los 4 estados y no permite reapertura desde Entregadas (HTTP 400)",
+      "actual": "Órdenes por realizar -> En proceso -> Finalizadas -> Entregadas; POST /reopen sobre Entregadas devolvió HTTP 400"
+    },
+    {
+      "id": "T3.2",
+      "module": "Listado y Filtros",
+      "name": "Filtros en /ordenes (búsqueda, estado, máquina y mes)",
+      "status": "PASSED",
+      "expected": "Filtra correctamente por texto, por máquina asignada (IMP1 vs LAM1) y por estado (ACTIVE vs ENTREGADA)",
+      "actual": "foundMainActive=true, hiddenOnLam1=true, visibleOnImp1=true, foundFlowDelivered=true",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t3-orders-list-filters.png"
+    },
+    {
+      "id": "T3.3a",
+      "module": "Histórico y Filtros",
+      "name": "Filtro de estado 'Ordenes por realizar' en /historial",
+      "status": "FAILED",
+      "expected": "Seleccionar 'Ordenes por realizar' muestra órdenes con status 'Órdenes por realizar'",
+      "actual": "Devuelve 0 resultados aunque QA-A1-001-0216 está en estado 'Órdenes por realizar', porque el <option> tiene value corrupto por mojibake: \"Ã“rdenes por realizar\"",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-historial-status-mojibake.png"
+    },
+    {
+      "id": "T3.3b",
+      "module": "Histórico y Filtros",
+      "name": "Filtros de fecha DD/MM/AAAA (Desde/Hasta) y estado Entregadas en /historial",
+      "status": "PASSED",
+      "expected": "Incluye órdenes creadas en 18/11/2026 al filtrar 18/11/2026–18/11/2026 y las excluye con rango futuro 01/12/2026–31/12/2026",
+      "actual": "flowInHistEntregadas=true, flowInTodayRange=true, flowExcludedInFuture=true",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t3-historial-date-filters.png"
+    },
+    {
+      "id": "T3.4",
+      "module": "Eliminación de Orden",
+      "name": "Eliminación de orden descartable QA-A1-DEL por Admin y bloqueo 403 a Operario",
+      "status": "PASSED",
+      "expected": "Operario recibe HTTP 403; Admin elimina por UI, desaparece de /ordenes tras refetch y GET devuelve 404",
+      "actual": "imp1DelStatus=403, getAfterDelStatus=404, disappearedInUi=true"
+    },
+    {
+      "id": "T4.01",
+      "module": "Reapertura (Paso 1)",
+      "name": "Crear orden QA-A1-REOPEN con 2 colores y máquina IMP1",
+      "status": "PASSED",
+      "expected": "Orden QA-A1-REOPEN creada por UI en estado 'Órdenes por realizar' con 2 colores y máquina IMP1",
+      "actual": "Orden creada (id=14, orderNumber=QA-A1-REOPEN-0216, stock inicial PRD-01=1500)"
+    },
+    {
+      "id": "T4.02a",
+      "module": "Reapertura (Paso 2)",
+      "name": "Cargar avance real en /produccion UI (850 m, 4 kg scrap, 2 bobinas) y verificar persistencia de metricEntries",
+      "status": "FAILED",
+      "expected": "Al pulsar GUARDAR AVANCE DE ETAPA se persisten metricEntries (850m, 4kg, 2 bob) y printingData.processedMeters=850 en BD y UI",
+      "actual": "POST /api/orders/processes responde HTTP 201 pero DESCARTE SILENCIOSO: backend espera specificData.* mientras ProductionProcess.tsx envía printingData y metricEntries en raíz. Resultado: API metricEntries=[], printingData=null, scrapKg=4; UI borra los campos a 0.0 m / 0.0 kg / 0 bobinas al recargar.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-produccion-metrics-not-saved.png"
+    },
+    {
+      "id": "T4.02b",
+      "module": "Reapertura (Paso 2 - Workaround API)",
+      "name": "Guardar tramo 1 (850 m, 4 kg scrap, 2 bobinas) usando el contrato specificData esperado por el backend",
+      "status": "PASSED",
+      "expected": "Backend persiste metricEntries y printingData al recibir specificData correctamente estructurado",
+      "actual": "HTTP 201; metricEntries=[{meters:850, scrapKg:4, coilCount:2, description:'Tramo 1 QA'}], printingData.processedMeters=850, scrapKg=4"
+    },
+    {
+      "id": "T4.02c",
+      "module": "Reapertura (Paso 2 - Validación cierre etapa)",
+      "name": "Intentar finalizar etapa IMPRESION con 0 métricas guardadas sin ingresar observación manual",
+      "status": "FAILED",
+      "expected": "Backend debe rechazar finalizar la etapa sin producción registrada ni explicación de cierre excepcional",
+      "actual": "HTTP 200 (status='finalizado', metricEntries=[], printingData=null). La validación validateStageHasProductionMetrics fue burlada automáticamente porque START guarda observations='Inicio de Impresion' (19 caracteres >= 5)"
+    },
+    {
+      "id": "T4.03",
+      "module": "Reapertura (Paso 3)",
+      "name": "Registrar tiempos y paradas (18/11/2026, 08:30–11:00, formato 24h)",
+      "status": "PASSED",
+      "expected": "Se guarda y muestra 18/11/2026, 08:30–11:00, duración 2 h 30 min en estricto formato 24h sin AM/PM",
+      "actual": "hasDate=true, hasStart=true, hasEnd=true, hasDuration=true, hasAmPm=false",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-t4-timelogs-24h.png"
+    },
+    {
+      "id": "T4.04",
+      "module": "Reapertura (Paso 4)",
+      "name": "Completar checklist operativo y control de calidad",
+      "status": "PASSED",
+      "expected": "Se persiste checklist de 8 ítems y dictamen de control de calidad APROBADO",
+      "actual": "checklists=1 (items=8), qualityControls=1 (status=APROBADO)"
+    },
+    {
+      "id": "T4.05",
+      "module": "Reapertura (Paso 5)",
+      "name": "Finalizar etapa y finalizar orden (Producto Terminado -> Finalizadas)",
+      "status": "PASSED",
+      "expected": "Etapa finalizada, orden en estado Finalizadas con closedAt y stock PRD-01 incrementado en +1000 (neto +996 tras -4 scrap)",
+      "actual": "status=Finalizadas, closedAt=2026-11-18T16:22:05.166Z, stock PRD-01: 1500 -> 2496 (delta +996)"
+    },
+    {
+      "id": "T4.06a",
+      "module": "Reapertura (Paso 6)",
+      "name": "Bloqueo en UI y API de avance, etapas y tiempos mientras la orden está Finalizadas",
+      "status": "PASSED",
+      "expected": "Botones de etapas, avance y tiempos deshabilitados en /produccion y API rechaza con HTTP 400",
+      "actual": "UI disabled: saveProd=true, start=true, finish=true, time=true; API: time-logs=400, processes=400, stage-action=400"
+    },
+    {
+      "id": "T4.06b",
+      "module": "Reapertura (Paso 6)",
+      "name": "Bloqueo en UI y API de edición de orden, checklist, calidad y consumos mientras Finalizadas",
+      "status": "FAILED",
+      "expected": "Orden en estado Finalizadas debe bloquear PUT /orders/:id, POST /checklists, POST /quality-controls, POST /consumptions y controles de edición en UI",
+      "actual": "UI mantiene habilitados Guardar Checklist y Registrar Dictamen en /produccion y EDITAR ORDEN / Cargar checklist / Cargar calidad / Etapa aprobada en /ordenes/:id; API aceptó PUT /orders/:id (200), POST /checklists (201), POST /quality-controls (201) y POST /consumptions (200)",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-finalizada-editable-controls.png"
+    },
+    {
+      "id": "T4.07",
+      "module": "Reapertura (Paso 7)",
+      "name": "Reapertura como Admin desde /ordenes/:id con motivo obligatorio + validación 400 sin motivo",
+      "status": "PASSED",
+      "expected": "Sin motivo (<3 chars) botón deshabilitado y API 400; con motivo válido reabre a 'En proceso', limpia closedAt y revierte stock terminado (-1000)",
+      "actual": "API empty=400, short=400; UI emptyDis=true, shortDis=true, validEn=true; status='En proceso', closedAt=null, stock PRD-01: 2496 -> 1496 (delta -1000)",
+      "screenshots": [
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-01-location-finalizada.png",
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-02-modal-validation.png",
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-03-modal-reason.png",
+        "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-04-reopened-detail.png"
+      ]
+    },
+    {
+      "id": "T4.08",
+      "module": "Reapertura (Paso 8)",
+      "name": "Verificación de Historial de Reaperturas en UI y auditoría en /api/audit (action: REOPEN)",
+      "status": "PASSED",
+      "expected": "Card Historial de Reaperturas y GET /api/audit registran action REOPEN, responsable, fecha/hora, motivo, estado anterior y nuevo",
+      "actual": "Card visible con todos los campos; /api/audit contiene REOPEN/ProductionOrder con adminUsername='admin', adminName='Admin QA', previousStatus='Finalizadas', newStatus='En proceso', reopenedStages=['IMPRESION'], motivo exacto y timestamp",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-05-history-card.png"
+    },
+    {
+      "id": "T4.09",
+      "module": "Reapertura (Paso 9)",
+      "name": "Restricción RBAC: operario (impresora1) y vendedor no pueden reabrir (UI ausente y API 403)",
+      "status": "PASSED",
+      "expected": "Botón 'Reabrir orden' no aparece en /ordenes/:id ni en /produccion para operario, y POST /api/orders/:id/reopen devuelve 403",
+      "actual": "UI detailVisible=false, prodVisible=false; API impresora1=403, vendedor=403",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-06-operario-no-reopen.png"
+    },
+    {
+      "id": "T4.10",
+      "module": "Reapertura (Paso 10)",
+      "name": "Continuar cargando datos en orden reabierta (tramo 2: 400 m + tiempo 2: 13:30–15:00)",
+      "status": "PASSED",
+      "expected": "Orden reabierta habilita nueva carga de tiempos (UI) y nueva carga de métricas (acumulando 1250 m y 4 h)",
+      "actual": "Tiempo 2 (13:30–15:00) guardado por UI OK (timeLogsCount=2); en UI métricas sigue ocurriendo BUG-A1-01 (tramo2SavedByUi=false), guardado por API con specificData OK (metricEntriesCount=2, totalMeters=1250)",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-07-continued-work.png"
+    },
+    {
+      "id": "T4.11",
+      "module": "Reapertura (Paso 11)",
+      "name": "Conservación íntegra de todos los registros anteriores y nuevos tras reapertura",
+      "status": "PASSED",
+      "expected": "Colores, ficha técnica, tramo 1+2 (850+400m), tiempo 1+2 (4h), checklist, calidad e historial 100% conservados",
+      "actual": "100% conservado y visible en Detalle de Orden y API (colorsCount=2, techSpec=OK, metricEntries=[850,400], timeLogs=2 / 4h, checklist=1, quality=1, reopenHistory=1)",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-08-data-preserved.png"
+    },
+    {
+      "id": "T4.12",
+      "module": "Reapertura (Paso 12)",
+      "name": "Finalizar nuevamente la orden y verificar no duplicación de stock de producto terminado",
+      "status": "PASSED",
+      "expected": "Vuelve a estado Finalizadas con nuevo closedAt y stock PRD-01 = 2494 (inicial 1500 + 1000 terminado - 6 scrap total, sin duplicar +2000)",
+      "actual": "status=Finalizadas, closedAt=2026-11-18T16:25:47.639Z; trazabilidad stock PRD-01: inicial=1500 -> fin1=2496 -> reopen=1496 -> fin2=2494 (exacto, sin duplicación)",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-09-refinalized.png"
+    }
+  ],
+  "findings": [
+    {
+      "id": "BUG-A1-01",
+      "title": "Pérdida silenciosa total de métricas de producción (metricEntries y datos específicos de etapa) al guardar avance desde /produccion",
+      "type": "CONFIRMED_BUG",
+      "severity": "CRITICO",
+      "affectedFiles": [
+        "frontend/src/pages/ProductionProcess.tsx (líneas 786-898)",
+        "backend/src/services/orderService.ts (líneas 736-1053)"
+      ],
+      "endpoint": "POST /api/orders/processes",
+      "steps": [
+        "1. Ir a /produccion, seleccionar una orden planificada para Impresión (ej. QA-A1-METRICS-3305) y pulsar 'Iniciar Etapa'.",
+        "2. Abrir la pestaña 'Producción y Métricas'.",
+        "3. Seleccionar operario y cargar Tramo 1: Metros Reales = 850, Scrap (kg) = 4, Cantidad Bobinas = 2, Descripción = 'Tramo 1 QA'. Verificar que el resumen superior muestra 'Metros Totales: 850.0 m | Scrap: 4.0 kg | Bobinas: 2'.",
+        "4. Pulsar 'GUARDAR AVANCE DE ETAPA'.",
+        "5. Observar la respuesta HTTP, la UI tras la recarga automática y consultar GET /api/orders/:id."
+      ],
+      "expected": "El backend guarda el tramo en ProcessMetricEntry (850 m, 4 kg scrap, 2 bobinas) y actualiza ProcessPrinting (processedMeters=850, coilCount=2). La UI conserva los valores cargados.",
+      "actual": "ProductionProcess.tsx envía printingData y metricEntries en la raíz del payload JSON, pero orderService.createProcess lee únicamente processData.specificData (specificData.metricEntries, specificData.processedMeters, specificData.coilCount, etc., igual para LAMINACION, REFILADO y CONFECCION). El backend devuelve HTTP 201, guarda solo scrapKg=4 (descontándolo incluso del stock), descarta silenciosamente metricEntries ([]) y printingData (null), y al refrescar la UI borra todos los valores a 0.0 m / 0.0 kg / 0 bobinas.",
+      "evidence": "Payload capturado de POST /api/orders/processes: {\"orderId\":\"17\",\"type\":\"IMPRESION\",\"machineId\":\"1\",\"operatorId\":\"1\",\"scrapKg\":4,\"printingData\":{\"processedMeters\":850,\"coilCount\":2},\"metricEntries\":[{\"meters\":850,\"scrapKg\":4,\"coilCount\":2,\"description\":\"Tramo 1 QA\"}],\"materialLots\":[]}. Respuesta HTTP 201; GET /api/orders/17 devolvió metricEntries=[], printingData=null, scrapKg=4; resumen UI pasó de '850.0 m / 4.0 kg / 2' a '0.0 m / 0.0 kg / 0'.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-produccion-metrics-not-saved.png"
+    },
+    {
+      "id": "BUG-A1-02",
+      "title": "Bloqueo incompleto de órdenes en estado Finalizadas: UI y API permiten editar la orden, checklists, control de calidad y consumos sin reabrir",
+      "type": "CONFIRMED_BUG",
+      "severity": "ALTO",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts (updateOrder L2102, saveChecklist L2365, saveQualityControl L2430, registerConsumptions L2598)",
+        "frontend/src/pages/OrderDetail.tsx (L499, L1124-1199)",
+        "frontend/src/pages/ProductionProcess.tsx (L2694-2769)"
+      ],
+      "endpoint": "PUT /api/orders/:id, POST /api/orders/:orderId/checklists, POST /api/orders/:orderId/quality-controls, POST /api/orders/:id/consumptions",
+      "steps": [
+        "1. Finalizar una orden hasta estado 'Finalizadas' (Producto Terminado).",
+        "2. En /produccion (pestaña Checklist y Calidad), verificar el estado de los botones 'Guardar Checklist' y 'Registrar Dictamen'.",
+        "3. En /ordenes/:id, verificar los botones 'EDITAR ORDEN', 'Cargar/Editar checklist', 'Cargar/Editar calidad' y el toggle 'Etapa aprobada'.",
+        "4. Enviar peticiones directas a PUT /api/orders/:id, POST /api/orders/:id/checklists, POST /api/orders/:id/quality-controls y POST /api/orders/:id/consumptions sobre la orden Finalizada."
+      ],
+      "expected": "Una orden en estado 'Finalizadas' debe bloquear toda modificación operativa, de calidad, de consumos y de cabecera tanto en UI como en API hasta que un administrador la reabra explícitamente.",
+      "actual": "Mientras /processes, /stage-action y /time-logs sí bloquean con HTTP 400, los endpoints PUT /api/orders/:id (HTTP 200), POST /checklists (HTTP 201), POST /quality-controls (HTTP 201) y POST /consumptions (HTTP 200) permiten mutar la orden finalizada sin reabrirla. En UI, 'Guardar Checklist', 'Registrar Dictamen', 'EDITAR ORDEN', 'Cargar checklist', 'Cargar calidad' y 'Etapa aprobada' permanecen habilitados.",
+      "evidence": "En orden QA-A1-REOPEN-0216 en estado 'Finalizadas': PUT /orders/14 devolvió 200 (y persistió 'Editado estando Finalizadas', visible en a1-reopen-08-data-preserved.png), POST /checklists devolvió 201, POST /quality-controls devolvió 201; en orden #17 Finalizada, POST /orders/17/consumptions devolvió 200 {\"success\":true}.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-finalizada-editable-controls.png"
+    },
+    {
+      "id": "BUG-A1-03",
+      "title": "Filtro de estado 'Ordenes por realizar' roto en /historial por codificación corrupta (mojibake UTF-8)",
+      "type": "CONFIRMED_BUG",
+      "severity": "ALTO",
+      "affectedFiles": [
+        "frontend/src/pages/OrderHistory.tsx (línea 181)"
+      ],
+      "endpoint": "UI /historial (filtro cliente sobre GET /api/orders)",
+      "steps": [
+        "1. Tener al menos una orden en estado 'Órdenes por realizar' (ej. QA-A1-001-0216).",
+        "2. Navegar a /historial y verificar que la orden aparece con el filtro 'Todos los estados'.",
+        "3. Cambiar el selector de estado a 'Ordenes por realizar'."
+      ],
+      "expected": "La tabla muestra todas las órdenes cuyo status es 'Órdenes por realizar', incluida QA-A1-001-0216.",
+      "actual": "La tabla queda vacía ('No se encontraron ordenes con estos filtros.') porque el atributo value del <option> es literalmente \"Ã“rdenes por realizar\" en vez de \"Órdenes por realizar\", impidiendo cualquier coincidencia con order.status.",
+      "evidence": "DOM attribute inspection en /historial: option[1].getAttribute('value') === \"Ã“rdenes por realizar\"; mainVisibleInHistAll=true, mainVisibleInHistPorRealizar=false.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-historial-status-mojibake.png"
+    },
+    {
+      "id": "BUG-A1-04",
+      "title": "Validación de métricas mínimas al finalizar etapa queda anulada por la observación automática de inicio ('Inicio de Impresion')",
+      "type": "CONFIRMED_BUG",
+      "severity": "ALTO",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts (líneas 1135-1140 y 1236)"
+      ],
+      "endpoint": "POST /api/orders/:id/stage-action (action: FINISH)",
+      "steps": [
+        "1. Crear una orden con etapa IMPRESION e iniciarla mediante START (sin enviar observations personalizadas).",
+        "2. No guardar ninguna métrica de producción válida (0 metros, 0 bobinas, metricEntries=[]).",
+        "3. Pulsar 'Finalizar Etapa' -> 'Confirmar Acción' sin escribir ninguna observación de cierre excepcional."
+      ],
+      "expected": "validateStageHasProductionMetrics debe rechazar el cierre con HTTP 400 exigiendo producción registrada o una observación explicativa de cierre excepcional.",
+      "actual": "La etapa se finaliza con HTTP 200 (status='finalizado') y 0 producción, porque updateStageAction('START') rellena por defecto process.observations='Inicio de Impresion' (19 caracteres >= 5), satisfaciendo automáticamente la condición de excepción de validateStageHasProductionMetrics.",
+      "evidence": "En orden #17 (QA-A1-METRICS-3305) con metricEntries=[] y printingData=null, POST /api/orders/17/stage-action {stage:'IMPRESION', action:'FINISH'} devolvió HTTP 200 con status='finalizado' y observations='Inicio de Impresion'.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-produccion-metrics-not-saved.png"
+    },
+    {
+      "id": "BUG-A1-05",
+      "title": "Eliminar una fila de producto en OrderForm no recalcula 'Metros Totales a Imprimir'",
+      "type": "CONFIRMED_BUG",
+      "severity": "MEDIO",
+      "affectedFiles": [
+        "frontend/src/pages/OrderForm.tsx (líneas 308-313)"
+      ],
+      "endpoint": "UI /ordenes/nueva y /ordenes/editar/:id",
+      "steps": [
+        "1. Abrir /ordenes/nueva y cargar Producto 1 con Cantidad Planificada = 1000 (Metros Totales se actualiza a 1000).",
+        "2. Añadir Producto 2 con 500 (Metros Totales = 1500) y Producto 3 con 300 (Metros Totales = 1800).",
+        "3. Eliminar la fila del Producto 3 usando el botón de basura."
+      ],
+      "expected": "Metros Totales a Imprimir se recalcula automáticamente a 1500 (suma de los 2 productos restantes).",
+      "actual": "removeProductRow elimina la fila del array products sin recalcular technicalSpec.meters, dejando Metros Totales desincronizado en 1800.",
+      "evidence": "Ejecución Playwright T1.2b: remainingProductRows=2, metersAfterDelete3='1800' (esperado '1500').",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-bug-remove-product-meters-desync.png"
+    },
+    {
+      "id": "BUG-A1-06",
+      "title": "Contradicción de autorización para rol VENDEDOR en creación/edición de órdenes (devuelve HTTP 400 en vez de 403 o 201)",
+      "type": "CONFIRMED_BUG",
+      "severity": "MEDIO",
+      "affectedFiles": [
+        "backend/src/routes/orderRoutes.ts (líneas 12 y 14)",
+        "backend/src/services/orderService.ts (líneas 213-217, 359 y 2103)",
+        "frontend/src/pages/OrderForm.tsx (línea 420)"
+      ],
+      "endpoint": "POST /api/orders, PUT /api/orders/:id",
+      "steps": [
+        "1. Autenticarse como usuario con rol VENDEDOR (vendedor/qa123456).",
+        "2. Enviar POST /api/orders con un payload válido."
+      ],
+      "expected": "Coherencia entre router, servicio y UI: si VENDEDOR no puede crear/editar órdenes, requireRoles debe rechazar con HTTP 403 Forbidden; si sí puede, orderService no debe bloquearlo.",
+      "actual": "El middleware requireRoles('ADMIN', 'VENDEDOR') deja pasar la petición, pero orderService.createOrder llama a ensureAdmin(actor) que lanza un Error genérico capturado por orderController como HTTP 400 Bad Request ('Solo administracion puede modificar la base de la orden').",
+      "evidence": "POST /api/orders con token de vendedor devolvió HTTP 400: {\"error\":\"Solo administracion puede modificar la base de la orden\"}.",
+      "screenshot": null
+    },
+    {
+      "id": "OBS-A1-07",
+      "title": "Lock pesimista de filas en acquireOrderRowLock hardcodea el esquema PostgreSQL 'silcar'",
+      "type": "POTENTIAL_ISSUE",
+      "severity": "ALTO",
+      "affectedFiles": [
+        "backend/src/services/orderService.ts (líneas 20-25)"
+      ],
+      "endpoint": "POST /api/orders/processes, POST /api/orders/:id/stage-action, POST /api/orders/:id/reopen, POST /api/orders/:id/consumptions",
+      "steps": [
+        "1. Inspeccionar acquireOrderRowLock en backend/src/services/orderService.ts:23.",
+        "2. Ejecutar operaciones transaccionales en un entorno PostgreSQL con esquema distinto a 'silcar' (ej. silcar_qa_audit o staging)."
+      ],
+      "expected": "El bloqueo FOR UPDATE debe referenciar la tabla en el esquema activo de la conexión (current_schema() o sin prefijo hardcodeado) para garantizar serialización real y aislamiento entre entornos.",
+      "actual": "La consulta ejecuta explícitamente SELECT id FROM \"silcar\".\"ProductionOrder\" WHERE id = $1 FOR UPDATE. En esquemas alternativos (QA/staging), bloquea una fila de producción (si comparte BD) o no bloquea la fila real del esquema activo, y fallaría con error de relación inexistente en una BD donde no exista el esquema 'silcar'.",
+      "evidence": "Código fuente verificado en backend/src/services/orderService.ts línea 23: await tx.$queryRaw`SELECT id FROM \"silcar\".\"ProductionOrder\" WHERE id = ${orderId} FOR UPDATE`;",
+      "screenshot": null
+    },
+    {
+      "id": "OBS-A1-08",
+      "title": "Actividad de Producción en Detalle de Orden duplica visualmente la etapa mostrando el registro stub 'Planificada' junto al proceso operativo",
+      "type": "POTENTIAL_ISSUE",
+      "severity": "BAJO",
+      "affectedFiles": [
+        "frontend/src/pages/OrderDetail.tsx (línea 845)"
+      ],
+      "endpoint": "UI /ordenes/:id",
+      "steps": [
+        "1. Crear una orden con máquina IMP1, iniciar etapa IMPRESION y cargar métricas/tiempos.",
+        "2. Abrir /ordenes/:id y revisar la tarjeta 'Actividad de Produccion'."
+      ],
+      "expected": "Mostrar el proceso operativo en curso/finalizado (o distinguir claramente el estado Planificada vs Operativo sin duplicar métricas vacías).",
+      "actual": "La tarjeta renderiza dos bloques 'IMPRESION' consecutivos: el primero corresponde al proceso stub Planificada ('0 kg scrap | Maq: Impresora 1 - Op:') y el segundo al proceso real ('6 kg scrap | Maq: Impresora 1 - Op: Tomás').",
+      "evidence": "Visible en la sección 'Actividad de Produccion' de la captura a1-reopen-08-data-preserved.png.",
+      "screenshot": "C:\\Renderbyte\\Silcar\\auditoria-qa\\capturas\\a1-reopen-08-data-preserved.png"
+    }
+  ]
+}

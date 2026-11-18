@@ -6,9 +6,9 @@ const router = Router();
 
 // All order routes require a valid session token and authorized roles
 router.use(authenticateToken);
-router.use(requireRoles('ADMIN', 'MACHINE', 'VENDEDOR'));
+router.use(requireRoles('ADMIN', 'MACHINE', 'VENDEDOR', 'ENCARGADO_PLANTA'));
 
-// Creation, deletion and financial cost stats require ADMIN
+// Creation, deletion, edit and financial cost stats
 router.post('/', requireRoles('ADMIN', 'VENDEDOR'), orderController.createOrder);
 router.delete('/:id', requireRoles('ADMIN'), orderController.deleteOrder);
 router.put('/:id', requireRoles('ADMIN', 'VENDEDOR'), orderController.updateOrder);
@@ -21,21 +21,22 @@ router.get('/export-alegon/factura', requireRoles('ADMIN'), orderController.expo
 router.get('/export-alegon/detalle', requireRoles('ADMIN'), orderController.exportAlegonDetallePalm);
 router.get('/stats', orderController.getDashboardStats);
 router.get('/', orderController.getAllOrders);
-
-// Stage and order execution (accessible by ADMIN and MACHINE)
-router.get('/:orderId/checklists', orderController.getChecklists);
-router.post('/:orderId/checklists', orderController.saveChecklist);
-router.get('/:orderId/quality-controls', orderController.getQualityControls);
-router.post('/:orderId/quality-controls', orderController.saveQualityControl);
-router.get('/:orderId/time-logs', orderController.getProcessTimeLogs);
-router.post('/:orderId/time-logs', orderController.saveProcessTimeLog);
-router.get('/:orderId/final-inspections', orderController.getFinalInspections);
-router.post('/:orderId/final-inspections', orderController.saveFinalInspection);
 router.get('/:id', orderController.getOrderById);
-router.post('/processes', orderController.createProcess);
-router.post('/:id/stage-action', orderController.updateStageAction);
-router.post('/:id/finalize', orderController.finalizeOrder);
-router.post('/:id/consumptions', orderController.registerConsumptions);
-router.patch('/:id/status', orderController.changeStatus);
+
+// Stage and plant operations (strictly restricted to ADMIN, MACHINE and ENCARGADO_PLANTA - VENDEDOR has no access)
+const plantRoles = requireRoles('ADMIN', 'MACHINE', 'ENCARGADO_PLANTA');
+router.get('/:orderId/checklists', plantRoles, orderController.getChecklists);
+router.post('/:orderId/checklists', plantRoles, orderController.saveChecklist);
+router.get('/:orderId/quality-controls', plantRoles, orderController.getQualityControls);
+router.post('/:orderId/quality-controls', plantRoles, orderController.saveQualityControl);
+router.get('/:orderId/time-logs', plantRoles, orderController.getProcessTimeLogs);
+router.post('/:orderId/time-logs', plantRoles, orderController.saveProcessTimeLog);
+router.get('/:orderId/final-inspections', plantRoles, orderController.getFinalInspections);
+router.post('/:orderId/final-inspections', plantRoles, orderController.saveFinalInspection);
+router.post('/processes', plantRoles, orderController.createProcess);
+router.post('/:id/stage-action', plantRoles, orderController.updateStageAction);
+router.post('/:id/finalize', plantRoles, orderController.finalizeOrder);
+router.post('/:id/consumptions', plantRoles, orderController.registerConsumptions);
+router.patch('/:id/status', requireRoles('ADMIN', 'ENCARGADO_PLANTA'), orderController.changeStatus);
 
 export default router;
