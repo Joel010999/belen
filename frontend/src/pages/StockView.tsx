@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { Package, Droplets, Search, ArrowUpRight, ArrowDownRight, Download } from 'lucide-react';
+import { formatDateAR } from '../utils/dateTime';
 
 export const StockView: React.FC = () => {
     const [items, setItems] = useState<any[]>([]);
@@ -212,7 +213,7 @@ export const StockView: React.FC = () => {
                                         )}
                                     </td>
                                     <td data-label="Última Act." style={{ paddingRight: '1.5rem', textAlign: 'right', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                        {new Date(item.updatedAt).toLocaleDateString()}
+                                        {formatDateAR(item.updatedAt)}
                                     </td>
                                 </tr>
                             );

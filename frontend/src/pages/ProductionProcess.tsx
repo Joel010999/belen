@@ -29,7 +29,15 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { FormSection } from '../components/FormSection';
 import { OrderConsumptions } from '../components/OrderConsumptions';
+import { DateInputAR } from '../components/DateInputAR';
+import { TimeInput24h } from '../components/TimeInput24h';
 import { useAuth } from '../hooks/useAuth';
+import {
+  formatDateOnlyAR,
+  formatLogTime24h,
+  getTodayLocalISO,
+  parseDateOnlyToLocalDate
+} from '../utils/dateTime';
 
 type StageType = 'IMPRESION' | 'LAMINACION' | 'REFILADO' | 'CONFECCION';
 
@@ -114,32 +122,9 @@ const formatDuration = (minutes: number) => {
   return `${rem} min`;
 };
 
-const formatDisplayDate = (value?: string | null) => {
-  if (!value) return '-';
-  try {
-    return new Intl.DateTimeFormat('es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      timeZone: 'UTC'
-    }).format(new Date(value));
-  } catch {
-    return String(value);
-  }
-};
+const formatDisplayDate = (value?: string | null) => formatDateOnlyAR(value);
 
-const formatLogTime = (value: string) => {
-  try {
-    return new Intl.DateTimeFormat('es-AR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone: 'UTC'
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
-};
+const formatLogTime = (value: string) => formatLogTime24h(value);
 
 const createInitialStageData = () => ({
   machineId: '',
@@ -217,7 +202,7 @@ export const ProductionProcess: React.FC = () => {
   const [processSuccess, setProcessSuccess] = useState<string | null>(null);
 
   // Operational tab within selected order detail
-  const [activeTab, setActiveTab] = useState<'METRICS' | 'SPECS' | 'TIMES' | 'QUALITY'>('METRICS');
+  const [activeTab, setActiveTab] = useState<'SPECS' | 'QUALITY' | 'TIMES' | 'METRICS'>('SPECS');
 
   // Work Queue filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -254,7 +239,7 @@ export const ProductionProcess: React.FC = () => {
   // Time log form data
   const [timeLogData, setTimeLogData] = useState({
     operatorId: '',
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayLocalISO(),
     description: '',
     startTime: '',
     endTime: ''
@@ -368,7 +353,7 @@ export const ProductionProcess: React.FC = () => {
     setChecklistItems(STAGE_CHECKLIST_TEMPLATES[activeStage]?.map((it) => ({ ...it })) || []);
     setTimeLogData({
       operatorId: '',
-      date: new Date().toISOString().split('T')[0],
+      date: getTodayLocalISO(),
       description: '',
       startTime: '',
       endTime: ''
@@ -929,13 +914,13 @@ export const ProductionProcess: React.FC = () => {
         stage: activeStage,
         ...timeLogData
       });
-      await fetchSelectedOrder(selectedOrderId);
       setTimeLogData((prev) => ({
         ...prev,
         description: '',
         startTime: '',
         endTime: ''
       }));
+      await fetchSelectedOrder(selectedOrderId);
       setProcessSuccess(`Tiempo registrado correctamente para ${activeStage.toLowerCase()}.`);
     } catch (err: any) {
       console.error(err);
@@ -1021,14 +1006,15 @@ export const ProductionProcess: React.FC = () => {
       let isDelayed = false;
       let isUrgent = false;
       if (order.deliveryDate && !isFinishedInStage && order.status !== 'Finalizadas') {
-        const dDate = new Date(order.deliveryDate);
-        dDate.setHours(0, 0, 0, 0);
-        if (dDate < today) {
-          isDelayed = true;
-        } else {
-          const diffDays = Math.round((dDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-          if (diffDays <= 2) {
-            isUrgent = true;
+        const dDate = parseDateOnlyToLocalDate(order.deliveryDate);
+        if (dDate) {
+          if (dDate < today) {
+            isDelayed = true;
+          } else {
+            const diffDays = Math.round((dDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            if (diffDays <= 2) {
+              isUrgent = true;
+            }
           }
         }
       }
@@ -1737,10 +1723,10 @@ export const ProductionProcess: React.FC = () => {
                 paddingBottom: '0.75rem'
               }}>
                 {[
-                  { key: 'METRICS', label: 'Producción & Métricas', icon: Sliders },
                   { key: 'SPECS', label: 'Ficha Técnica / Especificaciones', icon: Info },
-                  { key: 'TIMES', label: 'Tiempos & Paradas', icon: Clock },
-                  { key: 'QUALITY', label: 'Checklist & Calidad', icon: ShieldCheck }
+                  { key: 'QUALITY', label: 'Checklist y Calidad', icon: ShieldCheck },
+                  { key: 'TIMES', label: 'Tiempos y Paradas', icon: Clock },
+                  { key: 'METRICS', label: 'Producción y Métricas', icon: Sliders }
                 ].map((t) => {
                   const Icon = t.icon;
                   const isSelected = activeTab === t.key;
@@ -2538,15 +2524,30 @@ export const ProductionProcess: React.FC = () => {
                       </div>
                       <div>
                         <label className="label">Fecha</label>
-                        <input name="date" type="date" value={timeLogData.date} onChange={handleTimeLogChange} className="input" />
+                        <DateInputAR
+                          name="date"
+                          value={timeLogData.date}
+                          onChange={(date) => setTimeLogData((prev) => ({ ...prev, date }))}
+                          ariaLabel="Fecha"
+                        />
                       </div>
                       <div>
-                        <label className="label">Hora Inicio</label>
-                        <input name="startTime" type="time" value={timeLogData.startTime} onChange={handleTimeLogChange} className="input" />
+                        <label className="label">Hora Inicio (24 h)</label>
+                        <TimeInput24h
+                          name="startTime"
+                          value={timeLogData.startTime}
+                          onChange={(startTime) => setTimeLogData((prev) => ({ ...prev, startTime }))}
+                          ariaLabel="Hora Inicio"
+                        />
                       </div>
                       <div>
-                        <label className="label">Hora Fin</label>
-                        <input name="endTime" type="time" value={timeLogData.endTime} onChange={handleTimeLogChange} className="input" />
+                        <label className="label">Hora Fin (24 h)</label>
+                        <TimeInput24h
+                          name="endTime"
+                          value={timeLogData.endTime}
+                          onChange={(endTime) => setTimeLogData((prev) => ({ ...prev, endTime }))}
+                          ariaLabel="Hora Fin"
+                        />
                       </div>
                       <div style={{ gridColumn: '1 / -1' }}>
                         <label className="label">Descripción / Motivo de Parada</label>

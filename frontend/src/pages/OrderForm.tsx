@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Save, Package, Ruler, ClipboardList, Layers, Plus, Trash2, Users, Cpu, Check, FlaskConical, FileText, X } from 'lucide-react';
 import api from '../services/api';
 import { FormSection } from '../components/FormSection';
+import { DateInputAR } from '../components/DateInputAR';
 import { useAuth } from '../hooks/useAuth';
 
 const WORK_TYPE_OPTIONS = [
@@ -529,7 +530,13 @@ export const OrderForm: React.FC = () => {
         </div>
         <div>
           <label className="label">Fecha de Entrega</label>
-          <input name="deliveryDate" value={formData.deliveryDate} onChange={handleInputChange} type="date" className="input" required />
+          <DateInputAR
+            name="deliveryDate"
+            value={formData.deliveryDate}
+            onChange={(deliveryDate) => setFormData((prev) => ({ ...prev, deliveryDate }))}
+            required
+            ariaLabel="Fecha de Entrega"
+          />
         </div>
         <div>
           <label className="label">Clasificacion</label>

@@ -33,7 +33,15 @@ export const exportStockCSV = async () => {
       item?.name || '',
       s.stockActual,
       s.unit,
-      s.lastUpdate.toLocaleString()
+      new Intl.DateTimeFormat('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone: 'America/Argentina/Buenos_Aires'
+      }).format(s.lastUpdate)
     ].map(val => `"${val}"`).join(';');
   });
 

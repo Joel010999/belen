@@ -18,6 +18,12 @@ import {
   Trash2
 } from 'lucide-react';
 import { FormSection } from '../components/FormSection';
+import {
+  formatDateAR,
+  formatDateOnlyAR,
+  formatDateTimeAR,
+  formatLogTime24h
+} from '../utils/dateTime';
 
 const STAGES = [
   { value: 'IMPRESION', label: 'Impresion', field: 'approvedPrinting' },
@@ -108,19 +114,9 @@ const formatDuration = (minutes: number) => {
   return `${remainingMinutes} min`;
 };
 
-const formatLogDate = (value: string) => new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  timeZone: 'UTC'
-}).format(new Date(value));
+const formatLogDate = (value: string) => formatDateOnlyAR(value);
 
-const formatLogTime = (value: string) => new Intl.DateTimeFormat('es-AR', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-  timeZone: 'UTC'
-}).format(new Date(value));
+const formatLogTime = (value: string) => formatLogTime24h(value);
 
 const createFinishedControlItem = () => ({
   productNameObserved: '',
@@ -584,7 +580,7 @@ export const OrderDetail: React.FC = () => {
                   <div key={inspection.id} className="card" style={{ marginBottom: '0.75rem', backgroundColor: 'rgba(255,255,255,0.02)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
                       <strong>{inspection.inspectorName || inspection.inspectorUser?.name || 'Encargado sin nombre'}</strong>
-                      <span style={{ color: 'var(--text-muted)' }}>{new Date(inspection.date).toLocaleString()}</span>
+                      <span style={{ color: 'var(--text-muted)' }}>{formatDateTimeAR(inspection.date)}</span>
                     </div>
                     <p style={{ marginTop: '0.4rem', color: 'var(--text-muted)' }}>
                       Producto: {inspection.productNameObserved || '-'} | N de orden: {inspection.orderNumberOk ? 'OK' : 'NO'} | Etiqueta: {inspection.labelOk ? 'OK' : 'NO'} | Comprobante: {inspection.receiptOk ? 'OK' : 'NO'}
@@ -685,9 +681,9 @@ export const OrderDetail: React.FC = () => {
               Resumen de Lote
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <p style={{ fontSize: '0.875rem' }}>Fecha Alta: <b>{new Date(order.createdAt).toLocaleDateString()}</b></p>
+              <p style={{ fontSize: '0.875rem' }}>Fecha Alta: <b>{formatDateAR(order.createdAt)}</b></p>
               {order.deliveryDate && (
-                <p style={{ fontSize: '0.875rem' }}>Fecha Entrega: <b>{new Date(order.deliveryDate).toLocaleDateString()}</b></p>
+                <p style={{ fontSize: '0.875rem' }}>Fecha Entrega: <b>{formatDateOnlyAR(order.deliveryDate)}</b></p>
               )}
               {order.estimatedBagQty && (
                 <p style={{ fontSize: '0.875rem' }}>Bolsas estimadas: <b>{order.estimatedBagQty.toLocaleString()}</b></p>

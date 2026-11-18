@@ -1,6 +1,7 @@
 import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { Droplet, Layers, Save, CheckCircle2, Plus, Trash2, DollarSign, RefreshCw } from 'lucide-react';
 import api from '../services/api';
+import { formatDateOnlyAR } from '../utils/dateTime';
 
 export interface ConsumptionsRef {
   getConsumptionsData: () => any;
@@ -334,7 +335,7 @@ export const OrderConsumptions = forwardRef<ConsumptionsRef, ConsumptionsProps>(
           </div>
           <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.5 }}>
             <strong style={{ color: 'var(--text-main)' }}>Fuente:</strong> {exchangeRateSource || 'Sin consultar'}
-            {exchangeRateDate ? ` | Fecha BCRA: ${new Date(`${exchangeRateDate}T00:00:00`).toLocaleDateString()}` : ''}
+            {exchangeRateDate ? ` | Fecha BCRA: ${formatDateOnlyAR(exchangeRateDate)}` : ''}
             <br />
             Administracion puede corregir la cotizacion antes de guardar si hace falta.
           </div>

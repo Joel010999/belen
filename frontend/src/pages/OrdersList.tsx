@@ -4,6 +4,7 @@ import { Plus, Search, Eye, Edit, Trash2, Download } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { getOperationalStatusLabel, getOrderOperationalStatus, getStageLabel } from '../utils/orderStage';
+import { formatDateAR } from '../utils/dateTime';
 
 const getCurrentMonth = () => {
   const now = new Date();
@@ -190,7 +191,7 @@ export const OrdersList: React.FC = () => {
                   <td data-label="N Orden" style={{ padding: '1.25rem', fontWeight: 700, color: 'var(--primary)' }}>{order.orderNumber}</td>
                   <td data-label="Cliente" style={{ color: 'var(--text-muted)' }}>{order.client?.name}</td>
                   <td data-label="Producto">{order.product?.name || order.products?.[0]?.product?.name || '-'}</td>
-                  <td data-label="Fecha" style={{ fontSize: '0.85rem' }}>{new Date(order.createdAt).toLocaleDateString()}</td>
+                  <td data-label="Fecha" style={{ fontSize: '0.85rem' }}>{formatDateAR(order.createdAt)}</td>
                   <td data-label="Etapa">{getStageLabel(order.currentStage)}</td>
                   <td data-label="Estado">
                     <span className="status-badge">{getOperationalStatusLabel(order.operationalStatus)}</span>

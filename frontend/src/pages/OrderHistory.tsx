@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Eye, Download, History } from 'lucide-react';
 import api from '../services/api';
+import { DateInputAR } from '../components/DateInputAR';
+import { formatDateAR, parseDateOnlyToLocalDate } from '../utils/dateTime';
 
 export const OrderHistory: React.FC = () => {
   const [orders, setOrders] = useState<any[]>([]);
@@ -52,8 +54,11 @@ export const OrderHistory: React.FC = () => {
       filterProduct === '' || order.product?.name.toLowerCase().includes(filterProduct.toLowerCase());
 
     const orderDate = new Date(order.createdAt);
-    const matchesDateFrom = !filterDateFrom || orderDate >= new Date(filterDateFrom);
-    const matchesDateTo = !filterDateTo || orderDate <= new Date(filterDateTo);
+    const fromDate = parseDateOnlyToLocalDate(filterDateFrom);
+    const toDate = parseDateOnlyToLocalDate(filterDateTo);
+    if (toDate) toDate.setHours(23, 59, 59, 999);
+    const matchesDateFrom = !fromDate || orderDate >= fromDate;
+    const matchesDateTo = !toDate || orderDate <= toDate;
 
     return matchesSearch && matchesStatus && matchesClient && matchesProduct && matchesDateFrom && matchesDateTo;
   });
@@ -144,19 +149,19 @@ export const OrderHistory: React.FC = () => {
             value={filterProduct}
             onChange={(e) => setFilterProduct(e.target.value)}
           />
-          <input
-            type="date"
+          <DateInputAR
             title="Fecha Desde"
-            className="input"
+            placeholder="Desde (DD/MM/AAAA)"
             value={filterDateFrom}
-            onChange={(e) => setFilterDateFrom(e.target.value)}
+            onChange={setFilterDateFrom}
+            ariaLabel="Fecha Desde"
           />
-          <input
-            type="date"
+          <DateInputAR
             title="Fecha Hasta"
-            className="input"
+            placeholder="Hasta (DD/MM/AAAA)"
             value={filterDateTo}
-            onChange={(e) => setFilterDateTo(e.target.value)}
+            onChange={setFilterDateTo}
+            ariaLabel="Fecha Hasta"
           />
         </div>
       </div>
@@ -204,7 +209,7 @@ export const OrderHistory: React.FC = () => {
                       {order.orderNumber}
                     </td>
                     <td data-label="Fecha Cierre" style={{ fontSize: '0.85rem' }}>
-                      {order.closedAt ? new Date(order.closedAt).toLocaleDateString() : new Date(order.updatedAt).toLocaleDateString()}
+                      {formatDateAR(order.closedAt || order.updatedAt)}
                     </td>
                     <td data-label="Cliente" style={{ color: 'var(--text-muted)' }}>
                       {order.client?.name}

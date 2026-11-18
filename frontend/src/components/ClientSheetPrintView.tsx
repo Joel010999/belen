@@ -1,5 +1,6 @@
 import React from 'react';
 import { Printer, X } from 'lucide-react';
+import { formatDateTimeAR } from '../utils/dateTime';
 
 interface PrintBody {
   id?: number;
@@ -54,21 +55,7 @@ export const ClientSheetPrintView: React.FC<Props> = ({ sheet, onClose }) => {
     window.print();
   };
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatDate = (dateStr?: string) => formatDateTimeAR(dateStr);
 
   return (
     <div className="client-sheet-print-modal-overlay">

@@ -141,6 +141,24 @@ const parseSafeFloat = (val: any) => {
   return isNaN(parsed) ? null : parsed;
 };
 
+const parseDateOnlyToUTC = (val?: string | Date | null): Date => {
+  if (!val) return new Date();
+  if (val instanceof Date) return val;
+  const trimmed = String(val).trim();
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const [, y, m, d] = isoMatch;
+    return new Date(Date.UTC(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10), 0, 0, 0, 0));
+  }
+  const arMatch = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (arMatch) {
+    const [, d, m, y] = arMatch;
+    return new Date(Date.UTC(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10), 0, 0, 0, 0));
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+};
+
 const normalizeQtyText = (val: any) => {
   if (val === undefined || val === null) return null;
   const text = String(val).trim();
@@ -379,7 +397,7 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
         estimatedBagQty: parseSafeInt(estimatedBagQty),
         plannedQty: finalPlannedQty,
         unit,
-        deliveryDate: deliveryDate ? new Date(deliveryDate) : new Date(),
+        deliveryDate: deliveryDate ? parseDateOnlyToUTC(deliveryDate) : new Date(),
         creatorId: finalCreatorId,
         machineId: (machineIds && machineIds.length > 0) ? parseInt(machineIds[0]) : null,
         operatorsText: orderData.operatorsText,
@@ -1758,7 +1776,12 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
 
     return [
       o.orderNumber,
-      o.createdAt.toLocaleDateString(),
+      new Intl.DateTimeFormat('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'America/Argentina/Buenos_Aires'
+      }).format(o.createdAt),
       o.status,
       o.machine?.name || 'Administración',
       o.operatorsText || '',
@@ -1955,7 +1978,7 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
 
   const {
     orderNumber, clientId, productId, plannedQty, unit, products,
-    machineIds, operatorsText, technicalSpec, colorOrders,
+    deliveryDate, machineIds, operatorsText, technicalSpec, colorOrders,
     classification, workType, hasSample, estimatedBagQty,
     specifications, observations
   } = orderData;
@@ -1973,6 +1996,7 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
     if (finalProductId !== undefined) dataToUpdate.productId = finalProductId;
     if (finalPlannedQty !== undefined) dataToUpdate.plannedQty = finalPlannedQty;
     if (unit !== undefined) dataToUpdate.unit = unit;
+    if (deliveryDate !== undefined && deliveryDate) dataToUpdate.deliveryDate = parseDateOnlyToUTC(deliveryDate);
     if (classification !== undefined) dataToUpdate.classification = classification;
     if (workType !== undefined) dataToUpdate.workType = workType;
     if (hasSample !== undefined) dataToUpdate.hasSample = Boolean(hasSample);
@@ -2342,11 +2366,24 @@ export const saveProcessTimeLog = async (data: any) => {
 
   const [startHours = '0', startMinutes = '0'] = String(startTime).split(':');
   const [endHours = '0', endMinutes = '0'] = String(endTime).split(':');
-  const baseDate = date ? new Date(date) : new Date();
-  const startDateTime = new Date(baseDate);
-  startDateTime.setHours(parseInt(startHours, 10), parseInt(startMinutes, 10), 0, 0);
-  const endDateTime = new Date(baseDate);
-  endDateTime.setHours(parseInt(endHours, 10), parseInt(endMinutes, 10), 0, 0);
+  const parsedStartH = parseInt(startHours, 10);
+  const parsedStartM = parseInt(startMinutes, 10);
+  const parsedEndH = parseInt(endHours, 10);
+  const parsedEndM = parseInt(endMinutes, 10);
+
+  if (
+    [parsedStartH, parsedStartM, parsedEndH, parsedEndM].some((v) => Number.isNaN(v)) ||
+    parsedStartH < 0 || parsedStartH > 23 || parsedEndH < 0 || parsedEndH > 23 ||
+    parsedStartM < 0 || parsedStartM > 59 || parsedEndM < 0 || parsedEndM > 59
+  ) {
+    throw new Error('Formato de hora invalido. Utilice formato 24 horas (HH:mm).');
+  }
+
+  const baseDate = parseDateOnlyToUTC(date);
+  const startDateTime = new Date(baseDate.getTime());
+  startDateTime.setUTCHours(parsedStartH, parsedStartM, 0, 0);
+  const endDateTime = new Date(baseDate.getTime());
+  endDateTime.setUTCHours(parsedEndH, parsedEndM, 0, 0);
 
   if (endDateTime <= startDateTime) {
     throw new Error('La hora de fin debe ser mayor a la hora de inicio');
