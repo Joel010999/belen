@@ -839,16 +839,41 @@ export const OrderDetail: React.FC = () => {
             <div className="card">
               <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Clipboard size={18} color="var(--primary)" />
-                Actividad de Produccion
+                Actividad de Producción
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {order.processes?.map((p: any) => (
+                {order.processes
+                  ?.filter((p: any) => {
+                    // Si existe un proceso operativo real (en_proceso, finalizado, o con scrap/tiempos) para esta etapa, ocultar el stub inicial "Planificada"
+                    if (p.status === 'Planificada') {
+                      const hasOperationalProcess = order.processes.some(
+                        (other: any) => other.type === p.type && (other.status !== 'Planificada' || (other.timeLogs && other.timeLogs.length > 0) || (other.scrapKg && other.scrapKg > 0))
+                      );
+                      if (hasOperationalProcess) return false;
+                    }
+                    return true;
+                  })
+                  .map((p: any) => (
                   <div key={p.id} style={{ padding: '0.75rem', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: '8px', fontSize: '0.875rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                      <span>{p.type}</span>
-                      <span style={{ color: 'var(--primary)' }}>{p.scrapKg} kg scrap</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        {p.type}
+                        <span style={{
+                          fontSize: '0.7rem',
+                          padding: '0.15rem 0.5rem',
+                          borderRadius: '4px',
+                          fontWeight: 600,
+                          backgroundColor: p.status === 'finalizado' ? 'rgba(34, 197, 94, 0.15)' : p.status === 'en_proceso' ? 'rgba(37, 99, 235, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+                          color: p.status === 'finalizado' ? 'var(--success)' : p.status === 'en_proceso' ? 'var(--primary)' : 'var(--text-muted)'
+                        }}>
+                          {p.status === 'en_proceso' ? 'En Proceso' : p.status === 'finalizado' ? 'Finalizado' : 'Planificada'}
+                        </span>
+                      </span>
+                      <span style={{ color: 'var(--primary)' }}>{p.scrapKg || 0} kg scrap</span>
                     </div>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.25rem 0' }}>Maq: {p.machine?.name} - Op: {p.operator?.firstName}</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.25rem 0' }}>
+                      Maq: {p.machine?.name || 'Sin asignar'} - Op: {p.operator?.firstName || 'Sin asignar'}
+                    </p>
 
                     {p.timeLogs && p.timeLogs.length > 0 && (
                       <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>

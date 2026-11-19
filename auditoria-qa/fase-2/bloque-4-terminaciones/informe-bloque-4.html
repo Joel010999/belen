@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>SILCAR — Informe Fase 2, Bloque 4: Terminaciones, Consistencia y Accesibilidad</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #0f172a; color: #f8fafc; padding: 2rem; margin: 0; line-height: 1.6; }
+    h1, h2, h3 { color: #38bdf8; }
+    .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: bold; font-size: 0.8rem; }
+    .badge-pass { background-color: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; margin-bottom: 2rem; }
+    th, td { border: 1px solid #334155; padding: 0.75rem 1rem; text-align: left; }
+    th { background-color: #1e293b; color: #94a3b8; text-transform: uppercase; font-size: 0.8rem; }
+    tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.02); }
+    .card { background-color: #1e293b; padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; border: 1px solid #334155; }
+    code { background-color: #0f172a; padding: 0.2rem 0.4rem; border-radius: 4px; color: #f43f5e; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <h1>SILCAR Industrial OS — Fase 2, Bloque 4</h1>
+  <h2>Informe de Terminaciones, Consistencia y Accesibilidad</h2>
+  
+  <div class="card">
+    <p><strong>Fecha:</strong> 19 de Noviembre de 2026</p>
+    <p><strong>Commit Base:</strong> <code>7fdef32</code></p>
+    <p><strong>Esquema de Base de Datos para Pruebas:</strong> <code>silcar_qa_audit</code> (Aislado de producción)</p>
+    <p><strong>Estado General:</strong> <span class="badge badge-pass">APROBADO (100% Tests Pasados)</span></p>
+  </div>
+
+  <h2>1. Resumen de Defectos Remediados</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>ID Defecto</th>
+        <th>Descripción y Causa Raíz</th>
+        <th>Solución Implementada</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>OBS-A1-08</strong></td>
+        <td>Actividades de producción mostraban duplicados de etapas planificadas junto a etapas operativas.</td>
+        <td>Deduplicación reactiva en <code>OrderDetail.tsx</code> filtrando stubs planificados si existe proceso operativo, con badges semánticos (En Proceso, Finalizado, Planificada).</td>
+        <td><span class="badge badge-pass">RESUELTO</span></td>
+      </tr>
+      <tr>
+        <td><strong>A4-F16</strong></td>
+        <td>Columna "Artículo" alineada a la derecha en <code>StockView</code>; buscador truncaba placeholder.</td>
+        <td>Alineación corregida a la izquierda (<code>flex-start</code>) y contenedor de buscador expandido para visualización completa.</td>
+        <td><span class="badge badge-pass">RESUELTO</span></td>
+      </tr>
+      <tr>
+        <td><strong>A4-F17</strong></td>
+        <td>Búsqueda en auditoría ignoraba <code>userStr</code> y el texto "Sistema".</td>
+        <td>Se añadió evaluación de <code>userDisplay</code> incluyendo <code>userStr</code> y fallback "Sistema" en el filtro de búsqueda.</td>
+        <td><span class="badge badge-pass">RESUELTO</span></td>
+      </tr>
+      <tr>
+        <td><strong>A5-12</strong></td>
+        <td>Faltaban tildes en menú lateral y badge de máquina; icono duplicado en Rentabilidad.</td>
+        <td>Corrección ortográfica en todos los ítems de navegación lateral y encabezado (<code>MÁQUINA:</code>), asignando el icono <code>TrendingUp</code> a Costos.</td>
+        <td><span class="badge badge-pass">RESUELTO</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>2. Resultados de Validación Automatizada</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Test ID</th>
+        <th>Verificación</th>
+        <th>Resultado</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>OBS-A1-08-DEDUPLICATION</td><td>Deduplicación inteligente de etapas planificadas vs operacionales</td><td><span class="badge badge-pass">PASS</span></td></tr>
+      <tr><td>OBS-A1-08-BADGES</td><td>Badges operacionales de etapa claros y semánticos</td><td><span class="badge badge-pass">PASS</span></td></tr>
+      <tr><td>A4-F16-ALIGNMENT</td><td>Alineación de columna Artículo a la izquierda</td><td><span class="badge badge-pass">PASS</span></td></tr>
+      <tr><td>A4-F16-PLACEHOLDER</td><td>Input de búsqueda con espacio suficiente sin truncar</td><td><span class="badge badge-pass">PASS</span></td></tr>
+      <tr><td>A4-F17-FILTER</td><td>Filtro de auditoría busca por userStr y "Sistema"</td><td><span class="badge badge-pass">PASS</span></td></tr>
+      <tr><td>A5-12-SIDEBAR-ACCENTS</td><td>Ortografía y acentuación en menú lateral</td><td><span class="badge badge-pass">PASS</span></td></tr>
+      <tr><td>A5-12-SIDEBAR-ICON</td><td>Icono diferenciado TrendingUp para Rentabilidad y Costos</td><td><span class="badge badge-pass">PASS</span></td></tr>
+      <tr><td>A5-12-LAYOUT-ACCENT</td><td>Tilde en badge de cabecera MÁQUINA:</td><td><span class="badge badge-pass">PASS</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. Regresión de Bloques Previos</h2>
+  <ul>
+    <li><strong>Bloque 1 (Planta y Procesos):</strong> 13/13 pruebas exitosas (100%).</li>
+    <li><strong>Bloque 2 (Inventario, Precios y Auditoría):</strong> 37/37 pruebas exitosas (100%).</li>
+  </ul>
+</body>
+</html>

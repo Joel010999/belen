@@ -7,7 +7,8 @@ import {
   FileUp,
   X,
   History,
-  FileText
+  FileText,
+  TrendingUp
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -15,15 +16,15 @@ import styles from './Sidebar.module.css';
 
 const menuItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/', roles: ['ADMIN', 'MACHINE'] },
-  { icon: ClipboardList, label: 'Ordenes de Produccion', path: '/ordenes', roles: ['ADMIN', 'MACHINE'] },
-  { icon: FileText, label: 'Hojas de clientes', path: '/hojas-clientes', roles: ['ADMIN', 'ENCARGADO_PLANTA'] },
-  { icon: Factory, label: 'Operacion en Planta', path: '/produccion', roles: ['ADMIN', 'MACHINE'] },
-  { icon: History, label: 'Historico de Ordenes', path: '/historial', roles: ['ADMIN', 'MACHINE'] },
+  { icon: ClipboardList, label: 'Órdenes de Producción', path: '/ordenes', roles: ['ADMIN', 'MACHINE'] },
+  { icon: FileText, label: 'Hojas de Clientes', path: '/hojas-clientes', roles: ['ADMIN', 'ENCARGADO_PLANTA'] },
+  { icon: Factory, label: 'Operación en Planta', path: '/produccion', roles: ['ADMIN', 'MACHINE'] },
+  { icon: History, label: 'Histórico de Órdenes', path: '/historial', roles: ['ADMIN', 'MACHINE'] },
   { icon: Package, label: 'Stock Operativo', path: '/stock', roles: ['ADMIN'] },
   { divider: true, roles: ['ADMIN'] },
-  { icon: FileUp, label: 'Importacion / Exportacion', path: '/transferencia', roles: ['ADMIN'] },
-  { icon: ShieldCheck, label: 'Auditoria del Sistema', path: '/auditoria', roles: ['ADMIN'] },
-  { icon: LayoutDashboard, label: 'Rentabilidad y Costos', path: '/costos', roles: ['ADMIN'] }
+  { icon: FileUp, label: 'Importación / Exportación', path: '/transferencia', roles: ['ADMIN'] },
+  { icon: ShieldCheck, label: 'Auditoría del Sistema', path: '/auditoria', roles: ['ADMIN'] },
+  { icon: TrendingUp, label: 'Rentabilidad y Costos', path: '/costos', roles: ['ADMIN'] }
 ];
 
 interface SidebarProps {

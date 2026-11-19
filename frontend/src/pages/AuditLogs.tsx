@@ -20,12 +20,16 @@ export const AuditLogs: React.FC = () => {
       return;
     }
     const lower = searchTerm.toLowerCase();
-    const filtered = logs.filter(log => 
-      log.action.toLowerCase().includes(lower) || 
-      log.entity.toLowerCase().includes(lower) || 
-      (log.userId && log.userId.toString().includes(lower)) ||
-      (log.details && log.details.toLowerCase().includes(lower))
-    );
+    const filtered = logs.filter(log => {
+      const userDisplay = (log.userStr || (log.userId ? String(log.userId) : 'Sistema')).toLowerCase();
+      return (
+        log.action.toLowerCase().includes(lower) || 
+        log.entity.toLowerCase().includes(lower) || 
+        (log.userId && log.userId.toString().includes(lower)) ||
+        userDisplay.includes(lower) ||
+        (log.details && log.details.toLowerCase().includes(lower))
+      );
+    });
     setFilteredLogs(filtered);
   }, [searchTerm, logs]);
 

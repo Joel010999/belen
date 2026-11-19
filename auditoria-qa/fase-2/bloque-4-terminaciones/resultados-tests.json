@@ -1,0 +1,58 @@
+{
+  "timestamp": "2026-11-19T19:55:00.151Z",
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "tests": [
+    {
+      "id": "OBS-A1-08-DEDUPLICATION",
+      "name": "Deduplicación inteligente de etapas planificadas vs operacionales",
+      "passed": true,
+      "evidence": "OrderDetail.tsx filtra stubs planificados si existe proceso operativo activo o finalizado"
+    },
+    {
+      "id": "OBS-A1-08-BADGES",
+      "name": "Badges operacionales de etapa claros y diferenciados",
+      "passed": true,
+      "evidence": "OrderDetail.tsx asigna estados visuales badges En Proceso, Finalizado y Planificada"
+    },
+    {
+      "id": "A4-F16-ALIGNMENT",
+      "name": "Alineación de columna Artículo a la izquierda (flex-start)",
+      "passed": true,
+      "evidence": "StockView.tsx data-label=\"Artículo\" configurado con alignItems: \"flex-start\" y textAlign: \"left\""
+    },
+    {
+      "id": "A4-F16-PLACEHOLDER",
+      "name": "Input de búsqueda con espacio suficiente para placeholder completo",
+      "passed": true,
+      "evidence": "StockView.tsx cuenta con minWidth expandido en contenedor e input"
+    },
+    {
+      "id": "A4-F17-FILTER",
+      "name": "Filtro de auditoría busca por userStr y valor Sistema",
+      "passed": true,
+      "evidence": "AuditLogs.tsx evalúa userDisplay con log.userStr y fallback \"Sistema\" en matchesUser"
+    },
+    {
+      "id": "A5-12-SIDEBAR-ACCENTS",
+      "name": "Ortografía y tildes correctas en menú de navegación lateral",
+      "passed": true,
+      "evidence": "Sidebar.tsx contiene tildes ortográficas en todos los ítems del menú"
+    },
+    {
+      "id": "A5-12-SIDEBAR-ICON",
+      "name": "Icono diferenciado para Rentabilidad y Costos (TrendingUp)",
+      "passed": true,
+      "evidence": "Sidebar.tsx usa TrendingUp para Rentabilidad y Costos en lugar de repetir LayoutDashboard"
+    },
+    {
+      "id": "A5-12-LAYOUT-ACCENT",
+      "name": "Tilde en badge de máquina (MÁQUINA:)",
+      "passed": true,
+      "evidence": "Layout.tsx renderiza \"MÁQUINA:\" con tilde"
+    }
+  ]
+}

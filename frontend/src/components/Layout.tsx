@@ -60,7 +60,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   flexShrink: 0,
                 }}
               >
-                MAQUINA: {user.machine?.code}
+                MÁQUINA: {user.machine?.code}
               </span>
             ) : user && (
               <span

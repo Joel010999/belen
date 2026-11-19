@@ -136,13 +136,13 @@ export const StockView: React.FC = () => {
                     <p style={{ color: 'var(--text-muted)' }}>Inventario centralizado de materias primas e insumos.</p>
                 </div>
                 <div style={{ display: 'flex', gap: '1rem' }}>
-                    <div style={{ position: 'relative' }}>
+                    <div style={{ position: 'relative', minWidth: '280px', flex: '1 1 auto' }}>
                         <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                         <input 
                             type="text" 
                             className="input" 
                             placeholder="Buscar por código o nombre..." 
-                            style={{ paddingLeft: '3rem', width: 'min(300px, 100%)' }}
+                            style={{ paddingLeft: '3rem', width: '100%', minWidth: '240px' }}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -200,8 +200,8 @@ export const StockView: React.FC = () => {
                                     transition: 'background 0.2s',
                                     backgroundColor: isLow ? 'rgba(239, 68, 68, 0.15)' : 'transparent'
                                 }}>
-                                    <td data-label="Artículo" style={{ padding: '1.25rem 1.5rem' }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                                    <td data-label="Artículo" style={{ padding: '1.25rem 1.5rem', textAlign: 'left' }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                                             <p style={{ fontWeight: 800, margin: 0 }}>{item.code}</p>
                                             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0 }}>{item.name}</p>
                                         </div>
