@@ -246,6 +246,33 @@ export const ClientSheetPrintView: React.FC<Props> = ({ sheet, onClose }) => {
         }
 
         /* REGLAS ESTRICTAS DE IMPRESIÓN */
+        @media screen and (max-width: 640px) {
+          .client-sheet-print-modal-overlay {
+            padding: 1rem 0.5rem;
+          }
+          .print-actions-bar {
+            flex-direction: column;
+            gap: 0.75rem;
+            align-items: stretch;
+            padding: 0.75rem 1rem;
+          }
+          .print-actions-bar > div {
+            justify-content: space-between;
+          }
+          .print-document-paper {
+            padding: 1rem;
+            overflow-x: auto;
+          }
+          .print-header {
+            flex-direction: column;
+            gap: 0.5rem;
+          }
+          .print-meta-grid {
+            grid-template-columns: 1fr;
+            gap: 0.5rem;
+          }
+        }
+
         @media print {
           body * {
             visibility: hidden !important;
@@ -401,48 +428,50 @@ export const ClientSheetPrintView: React.FC<Props> = ({ sheet, onClose }) => {
         <div className="print-section-title">
           2. Cuerpos de Impresión, Tintas y Secuencia ({sheet.bodies?.length || 0} Cuerpos)
         </div>
-        <table className="print-bodies-table">
-          <thead>
-            <tr>
-              <th style={{ width: '8%', textAlign: 'center' }}>Cuerpo</th>
-              <th style={{ width: '22%' }}>Color</th>
-              <th style={{ width: '22%' }}>Tinta / Referencia</th>
-              <th style={{ width: '20%' }}>Marca / Identif.</th>
-              <th style={{ width: '28%' }}>Parámetros Específicos / Obs.</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sheet.bodies && sheet.bodies.length > 0 ? (
-              sheet.bodies.map((body, idx) => (
-                <tr key={body.id || idx}>
-                  <td style={{ textAlign: 'center', fontWeight: 700 }}>{body.bodyOrder}</td>
-                  <td style={{ fontWeight: 600 }}>{body.colorName}</td>
-                  <td>{body.inkReference || '-'}</td>
-                  <td>{body.brandOrCode || '-'}</td>
-                  <td>
-                    {body.specificParams ? (
-                      <div style={{ fontSize: '0.8rem', color: '#1e293b' }}>
-                        <strong>Parámetros:</strong> {body.specificParams}
-                      </div>
-                    ) : null}
-                    {body.observations ? (
-                      <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                        <strong>Obs:</strong> {body.observations}
-                      </div>
-                    ) : null}
-                    {!body.specificParams && !body.observations ? '-' : null}
+        <div style={{ width: '100%', overflowX: 'auto', marginBottom: '1.5rem' }}>
+          <table className="print-bodies-table" style={{ minWidth: '550px', marginBottom: 0 }}>
+            <thead>
+              <tr>
+                <th style={{ width: '8%', textAlign: 'center' }}>Cuerpo</th>
+                <th style={{ width: '22%' }}>Color</th>
+                <th style={{ width: '22%' }}>Tinta / Referencia</th>
+                <th style={{ width: '20%' }}>Marca / Identif.</th>
+                <th style={{ width: '28%' }}>Parámetros Específicos / Obs.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sheet.bodies && sheet.bodies.length > 0 ? (
+                sheet.bodies.map((body, idx) => (
+                  <tr key={body.id || idx}>
+                    <td style={{ textAlign: 'center', fontWeight: 700 }}>{body.bodyOrder}</td>
+                    <td style={{ fontWeight: 600 }}>{body.colorName}</td>
+                    <td>{body.inkReference || '-'}</td>
+                    <td>{body.brandOrCode || '-'}</td>
+                    <td>
+                      {body.specificParams ? (
+                        <div style={{ fontSize: '0.8rem', color: '#1e293b' }}>
+                          <strong>Parámetros:</strong> {body.specificParams}
+                        </div>
+                      ) : null}
+                      {body.observations ? (
+                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                          <strong>Obs:</strong> {body.observations}
+                        </div>
+                      ) : null}
+                      {!body.specificParams && !body.observations ? '-' : null}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', color: '#64748b', padding: '1rem' }}>
+                    No se registraron cuerpos de impresión para esta ficha técnica.
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={5} style={{ textAlign: 'center', color: '#64748b', padding: '1rem' }}>
-                  No se registraron cuerpos de impresión para esta ficha técnica.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
 
         {/* Observaciones Técnicas Específicas */}
         <div className="print-section-title">3. Indicaciones y Observaciones Técnicas (Ajustes de Polímero / Cliente)</div>

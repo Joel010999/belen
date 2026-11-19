@@ -36,9 +36,11 @@ export const LoginPage: React.FC = () => {
       position: 'fixed',
       top: 0,
       left: 0,
-      zIndex: 1000
+      zIndex: 1000,
+      padding: '1.25rem',
+      boxSizing: 'border-box'
     }}>
-      <div className="card" style={{ width: '100%', maxWidth: '400px', padding: '2.5rem' }}>
+      <div className="card" style={{ width: '100%', maxWidth: '400px', padding: '2rem 1.5rem', boxSizing: 'border-box' }}>
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
           <div style={{ 
             width: '64px', 

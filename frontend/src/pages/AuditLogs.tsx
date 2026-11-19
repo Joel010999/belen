@@ -83,7 +83,7 @@ export const AuditLogs: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ padding: '2rem', maxWidth: '1400px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
         <div>
           <h1 style={{ fontSize: '2rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <ShieldCheck size={32} color="#8b5cf6" />
@@ -91,7 +91,7 @@ export const AuditLogs: React.FC = () => {
           </h1>
           <p style={{ color: 'rgba(255,255,255,0.6)' }}>Registro inmutable de todas las acciones y modificaciones en la base de datos.</p>
         </div>
-        <div style={{ display: 'flex', gap: '1rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <button onClick={handleExport} className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Download size={20} /> Exportar
           </button>

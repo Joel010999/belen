@@ -232,7 +232,7 @@ input:focus {
 
 @media (max-width: 768px) {
   .header-wrapper {
-    padding: 0 1rem !important;
+    padding: 0.6rem 1rem !important;
   }
 
   .mobile-hidden {

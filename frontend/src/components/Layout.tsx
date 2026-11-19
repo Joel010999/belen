@@ -82,7 +82,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             )}
           </div>
           <div className="mobile-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', color: 'var(--text-muted)', flexShrink: 0 }}>
-            <Bell size={20} style={{ cursor: 'pointer' }} />
+            <span title="Sin notificaciones pendientes" style={{ display: 'flex', alignItems: 'center', opacity: 0.6 }}>
+              <Bell size={20} />
+            </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
               <div className="mobile-hidden" style={{ textAlign: 'right' }}>
                 <p style={{ fontSize: '0.75rem', margin: 0 }}>

@@ -1104,17 +1104,21 @@ export const ProductionProcess: React.FC = () => {
     let finished = 0;
 
     orders.forEach((o) => {
+      // Must respect machine filter if user is machine role
       const procs = o.processes || [];
+      const hasStage = procs.some((p: any) => p.type === activeStage);
+      if (user?.role === 'MACHINE' && user.machine && !hasStage) return;
+
       const isFinished = Boolean(o[APPROVAL_FIELDS[activeStage]]) || procs.some((p: any) => p.type === activeStage && p.status === 'finalizado');
       const isInProcess = procs.some((p: any) => p.type === activeStage && p.status === 'en_proceso');
 
       if (isFinished) finished++;
       else if (isInProcess) inProcess++;
-      else if (procs.some((p: any) => p.type === activeStage)) pending++;
+      else pending++;
     });
 
     return { all: inProcess + pending + finished, inProcess, pending, finished };
-  }, [orders, activeStage]);
+  }, [orders, activeStage, user?.machine, user?.role]);
 
   if (loading) {
     return (
@@ -1418,7 +1422,9 @@ export const ProductionProcess: React.FC = () => {
               queueOrders.map((order) => {
                 const isSelected = selectedOrderId === order.id.toString();
                 const productName = order.product?.name || order.products?.[0]?.product?.name || 'Producto sin nombre';
-                const plannedQtyText = order.plannedQty ? `${order.plannedQty} ${order.unit || ''}` : '-';
+                const plannedQtyText = order.plannedQty 
+                  ? `${order.plannedQty}${order.unit && !String(order.plannedQty).includes(order.unit) ? ` ${order.unit}` : ''}`
+                  : '-';
 
                 return (
                   <div

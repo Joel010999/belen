@@ -774,11 +774,13 @@ export const ClientSheetModal: React.FC<Props> = ({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            padding: '1.25rem 1.75rem',
+            flexWrap: 'wrap',
+            gap: '1rem',
+            padding: '1rem 1.75rem',
             borderTop: '1px solid var(--border)',
             backgroundColor: 'rgba(15, 23, 42, 0.6)'
           }}>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -818,7 +820,7 @@ export const ClientSheetModal: React.FC<Props> = ({
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
               <button
                 type="button"
                 onClick={onClose}

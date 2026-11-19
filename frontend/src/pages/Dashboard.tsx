@@ -117,12 +117,12 @@ export const Dashboard: React.FC = () => {
         <SummaryCard title="Chatarra / Scrap" value={`${stats.totalScrapKg.toLocaleString()} kg`} icon={TrendingDown} color="var(--warning)" trend="Material perdido" />
       </div>
 
-      <div className="card">
+      <div className="card table-responsive" style={{ padding: '1.25rem', overflowX: 'auto' }}>
         <h3 style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <Package size={20} color="var(--primary)" />
           Ordenes Recientes
         </h3>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table style={{ width: '100%', minWidth: '600px', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
               <th style={{ padding: '0.75rem 0' }}>Orden</th>

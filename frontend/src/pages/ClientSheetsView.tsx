@@ -849,8 +849,8 @@ export const ClientSheetsView: React.FC = () => {
                                   fontWeight: 600
                                 }}
                               >
-                                <Printer size={14} />
-                                Imprimir
+                                <Printer size={14} style={{ flexShrink: 0 }} />
+                                <span>Imprimir</span>
                               </button>
 
                               <button
@@ -871,8 +871,8 @@ export const ClientSheetsView: React.FC = () => {
                                   fontWeight: 600
                                 }}
                               >
-                                <Edit size={14} />
-                                Editar
+                                <Edit size={14} style={{ flexShrink: 0 }} />
+                                <span>Editar</span>
                               </button>
 
                               <button
@@ -893,8 +893,8 @@ export const ClientSheetsView: React.FC = () => {
                                   fontWeight: 600
                                 }}
                               >
-                                <Copy size={14} />
-                                Duplicar
+                                <Copy size={14} style={{ flexShrink: 0 }} />
+                                <span>Duplicar</span>
                               </button>
 
                               <button
