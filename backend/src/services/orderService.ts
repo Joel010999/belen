@@ -2291,6 +2291,41 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
       throw err;
     }
 
+    // Validation for stage approvals: Quality status must not be RECHAZADO
+    const approvalFieldsMap: Record<string, string> = {
+      approvedPrinting: 'IMPRESION',
+      approvedLamination: 'LAMINACION',
+      approvedRefilado: 'REFILADO',
+      approvedConfeccion: 'CONFECCION'
+    };
+
+    for (const [field, stageName] of Object.entries(approvalFieldsMap)) {
+      if (orderData[field] === true) {
+        // Find latest quality control for this stage on this order
+        const qualityRecord = await tx.qualityControl.findFirst({
+          where: { orderId: id, stage: stageName },
+          orderBy: { date: 'desc' }
+        });
+
+        if (qualityRecord) {
+          let qualityStatus = 'APROBADO';
+          try {
+            const parsed = JSON.parse(qualityRecord.data);
+            qualityStatus = (parsed.status || 'APROBADO').toUpperCase();
+          } catch {
+            qualityStatus = 'APROBADO';
+          }
+
+          if (qualityStatus === 'RECHAZADO') {
+            const err: any = new Error(`No se puede aprobar la etapa ${PROCESS_TYPE_LABELS[stageName] || stageName}: el control de calidad se encuentra RECHAZADO.`);
+            err.status = 400;
+            err.statusCode = 400;
+            throw err;
+          }
+        }
+      }
+    }
+
     const dataToUpdate: any = {};
     if (orderNumber !== undefined) dataToUpdate.orderNumber = orderNumber;
     if (clientId !== undefined) dataToUpdate.clientId = parseInt(clientId);
