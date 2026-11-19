@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Informe de Implementación y Auditoría — Fase 2 Bloque 1</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 2rem; }
+    .container { max-width: 1000px; margin: 0 auto; background: #1e293b; padding: 2.5rem; border-radius: 14px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    h1, h2, h3 { color: #38bdf8; }
+    h1 { border-bottom: 2px solid #334155; padding-bottom: 0.75rem; }
+    .badge { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 999px; font-weight: bold; font-size: 0.85rem; }
+    .badge-success { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; margin-bottom: 1.5rem; }
+    th, td { padding: 0.85rem 1rem; text-align: left; border-bottom: 1px solid #334155; }
+    th { background: #0f172a; color: #94a3b8; font-size: 0.85rem; text-transform: uppercase; }
+    tr:hover { background: rgba(255,255,255,0.02); }
+    .meta-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; background: #0f172a; padding: 1.25rem; border-radius: 10px; margin-bottom: 2rem; border: 1px solid #334155; }
+    .meta-item { font-size: 0.9rem; }
+    .meta-item strong { display: block; color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; margin-bottom: 0.25rem; }
+    code { background: #0f172a; padding: 0.2rem 0.4rem; border-radius: 4px; font-family: monospace; color: #f472b6; }
+    ul { line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Informe de Implementación y Auditoría — Fase 2 Bloque 1</h1>
+    <p style="color: #94a3b8;">Planta y Procesos Industriales — BELEN / SILCAR</p>
+
+    <div class="meta-box">
+      <div class="meta-item"><strong>Fecha</strong> 19 de Noviembre de 2026</div>
+      <div class="meta-item"><strong>Commit Base</strong> <code>3b36286</code></div>
+      <div class="meta-item"><strong>Esquema de Pruebas</strong> <code>silcar_qa_audit</code></div>
+      <div class="meta-item"><strong>Estado General</strong> <span class="badge badge-success">APROBADO (13/13)</span></div>
+    </div>
+
+    <h2>1. Defectos Resueltos</h2>
+    <ul>
+      <li><strong>BUG-A2-02 (Refilado - Parámetros técnicos, Scrap y Lotes madre):</strong> Incorporación de campos técnicos (ancho de espira, diámetro, taca), habilitación de bobinas madre de entrada (`canUseMaterialLots`) y desglose de scrap con cálculo dinámico.</li>
+      <li><strong>BUG-A2-03 (Refilado - Modal de confirmación):</strong> Métricas contextuales en el modal de fin de etapa según el tipo de proceso (kg refilados en Refilado, bolsas en Confección, metros en Impresión/Laminación).</li>
+      <li><strong>BUG-A2-04 (Confección - Persistencia y formato numérico):</strong> Sanitización de números con separador de miles argentino (`10.250` preservado como 10250) y guardado atómico de salidas confeccionadas.</li>
+      <li><strong>BUG-A2-05 (Unidades de lotes de sustrato):</strong> Etiquetas corregidas a <code>kg inicial / kg usados</code> en la vista de detalle y operación.</li>
+      <li><strong>BUG-A2-06 (Validación de calidad y badge visual):</strong> Detección precisa de estados de Calidad (`APROBADO`, `OBSERVADO`, `RECHAZADO`). Bloqueo de aprobación de etapa si calidad está rechazada.</li>
+    </ul>
+
+    <h2>2. Resultados de Pruebas Automatizadas</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Prueba</th>
+          <th>Detalles</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>T1.1</td>
+          <td>Confección guarda exactamente 2 registros de output</td>
+          <td>Obtenidos: 2</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T1.2</td>
+          <td>Parseo de "10.250" bolsas no se trunca a 10 (guarda 10250)</td>
+          <td>bagQty guardado: 10250</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T1.3</td>
+          <td>Parseo de "1,500" bolsas guarda 1500</td>
+          <td>bagQty guardado: 1500</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T2.1</td>
+          <td>Refilado guarda bobinas de salida (2 registradas)</td>
+          <td>Bobinas: 2</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T2.2</td>
+          <td>Total kg de bobinas de salida coincide (297.5 kg)</td>
+          <td>Total kg: 297.5</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T2.3</td>
+          <td>Refilado guarda desglose de scrapEntries (2 registros)</td>
+          <td>Scrap entries: 2</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T2.4</td>
+          <td>Scrap total calculado en process.scrapKg coincide con entries (15.7 kg)</td>
+          <td>process.scrapKg: 15.7</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T2.5</td>
+          <td>Refilado admite lote de material madre de entrada</td>
+          <td>Lote guardado: LOTE-MADRE-889</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T2.6</td>
+          <td>Parámetros técnicos de Refilado persistidos</td>
+          <td>anchoEspira 120.5, tacaDerIzq Derecha, coilDiameter 380</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T3.1</td>
+          <td>Control de calidad RECHAZADO guardado correctamente</td>
+          <td>status: RECHAZADO</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T3.2</td>
+          <td>Control de calidad actualizado a APROBADO</td>
+          <td>status: APROBADO</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T4.1</td>
+          <td>Regresión Fase 1: MACHINE bloqueado en etapa no autorizada</td>
+          <td>HTTP 403 Forbidden verificado</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+        <tr>
+          <td>T4.2</td>
+          <td>Regresión Fase 1: ENCARGADO_PLANTA opera checklists libremente sin machineId</td>
+          <td>Checklist persistido exitosamente</td>
+          <td><span class="badge badge-success">PASS</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Seguridad e Integridad Productiva</h2>
+    <p>Se confirmó que el esquema productivo <code>silcar</code> se mantuvo completamente intacto y aislado, sin escrituras ni operaciones DDL/DML directas durante toda la fase de verificación.</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "total": 13,
+  "passed": 13,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "BUG-A2-04: Confección guarda exactamente 2 registros de output",
+      "status": "PASSED",
+      "details": "Obtenidos: 2"
+    },
+    {
+      "name": "BUG-A2-04: Parseo de \"10.250\" bolsas no se trunca a 10 (guarda 10250)",
+      "status": "PASSED",
+      "details": "bagQty guardado: 10250"
+    },
+    {
+      "name": "BUG-A2-04: Parseo de \"1,500\" bolsas guarda 1500",
+      "status": "PASSED",
+      "details": "bagQty guardado: 1500"
+    },
+    {
+      "name": "BUG-A2-02: Refilado guarda bobinas de salida (2 registradas)",
+      "status": "PASSED",
+      "details": "Bobinas: 2"
+    },
+    {
+      "name": "BUG-A2-02: Total kg de bobinas de salida coincide (297.5 kg)",
+      "status": "PASSED",
+      "details": "Total kg: 297.5"
+    },
+    {
+      "name": "BUG-A2-02: Refilado guarda desglose de scrapEntries (2 registros)",
+      "status": "PASSED",
+      "details": "Scrap entries: 2"
+    },
+    {
+      "name": "BUG-A2-02: Scrap total calculado en process.scrapKg coincide con entries (15.7 kg)",
+      "status": "PASSED",
+      "details": "process.scrapKg: 15.7"
+    },
+    {
+      "name": "BUG-A2-02: Refilado admite lote de material madre de entrada",
+      "status": "PASSED",
+      "details": "Lote guardado: LOTE-MADRE-889"
+    },
+    {
+      "name": "BUG-A2-02: Parámetros técnicos de Refilado persistidos (anchoEspira 120.5, tacaDerIzq Derecha, coilDiameter 380)",
+      "status": "PASSED",
+      "details": "{\"id\":1,\"processId\":165,\"exitSense\":\"Exterior bobinado\",\"tacaRight\":\"OK\",\"tacaLeft\":\"OK\",\"dePie\":null,\"deCabeza\":null,\"deTripa\":null,\"anchoEspira\":120.5,\"coilDiameter\":380,\"processedMeters\":null,\"coilCount\":null,\"controlName\":null,\"tacaDerIzq\":\"Derecha\",\"finalAnchoEspira\":120,\"finalExitSense\":\"Exterior final\",\"bobbinCountName\":null,\"outputBobbins\":[{\"id\":3,\"refiladoId\":1,\"label\":\"B-01\",\"productName\":\"Bolsa 20x30\",\"kg\":145.5,\"notes\":\"Bobina OK\",\"createdAt\":\"2026-11-19T15:18:04.004Z\"},{\"id\":4,\"refiladoId\":1,\"label\":\"B-02\",\"productName\":\"Bolsa 20x30\",\"kg\":152,\"notes\":\"Bobina OK\",\"createdAt\":\"2026-11-19T15:18:04.735Z\"}]}"
+    },
+    {
+      "name": "BUG-A2-06: Control de calidad RECHAZADO guardado correctamente",
+      "status": "PASSED",
+      "details": "Data: {\"status\":\"RECHAZADO\",\"observations\":\"Espira desalineada y fuera de tolerancia\"}"
+    },
+    {
+      "name": "BUG-A2-06: Control de calidad actualizado a APROBADO",
+      "status": "PASSED",
+      "details": "Data: {\"status\":\"APROBADO\",\"observations\":\"Rebobinado corregido y verificado\"}"
+    },
+    {
+      "name": "Regresión Fase 1: MACHINE bloqueado en etapa no autorizada o máquina ajena",
+      "status": "PASSED",
+      "details": "Se esperaba excepción 403 de autorización de máquina"
+    },
+    {
+      "name": "Regresión Fase 1: ENCARGADO_PLANTA opera checklists libremente sin machineId",
+      "status": "PASSED",
+      "details": "Encargado debe supervisar cualquier etapa"
+    }
+  ]
+}

@@ -132,12 +132,36 @@ const saveIdempotencyRecord = async (
 
 
 const parseSafeInt = (val: any) => {
-  const parsed = parseInt(val);
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? Math.trunc(val) : null;
+  let str = String(val).trim();
+  // If format is like "10.250" or "10,250", check for thousands separator vs decimal
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(str)) {
+    // Argentine/Spanish format with dot as thousands separator: 10.250 -> 10250
+    str = str.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(str)) {
+    // English format with comma as thousands separator: 10,250 -> 10250
+    str = str.replace(/,/g, '');
+  }
+  const parsed = parseInt(str, 10);
   return isNaN(parsed) ? null : parsed;
 };
 
 const parseSafeFloat = (val: any) => {
-  const parsed = parseFloat(val);
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  let str = String(val).trim();
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(str)) {
+    // Argentine/Spanish format: 1.250,50 -> 1250.50
+    str = str.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(str)) {
+    // English format: 1,250.50 -> 1250.50
+    str = str.replace(/,/g, '');
+  } else if (str.includes(',') && !str.includes('.')) {
+    // Comma as single decimal separator: 12,5 -> 12.5
+    str = str.replace(',', '.');
+  }
+  const parsed = parseFloat(str);
   return isNaN(parsed) ? null : parsed;
 };
 
@@ -1120,9 +1144,7 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
       });
 
       const outputs = Array.isArray(specificData.outputs) ? specificData.outputs : [];
-      if (outputs.length > 0) {
-        await tx.processConfeccionOutput.deleteMany({ where: { confeccionId: confeccion.id } });
-      }
+      await tx.processConfeccionOutput.deleteMany({ where: { confeccionId: confeccion.id } });
 
       for (const output of outputs) {
         const bagQty = parseSafeInt(output.bagQty) || 0;

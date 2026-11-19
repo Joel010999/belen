@@ -14,15 +14,16 @@ import { sanitizeAuditDetails } from '../utils/sanitizeUtils';
 
 function getSilcarDatabaseUrl(rawUrl: string): string {
   if (!rawUrl) return '';
+  const targetSchema = process.env.DB_SCHEMA || 'silcar';
   try {
     const parsed = new URL(rawUrl);
-    if (!parsed.searchParams.has('schema')) {
-      parsed.searchParams.set('schema', 'silcar');
-    }
+    parsed.searchParams.set('schema', targetSchema);
     return parsed.toString();
   } catch {
-    if (rawUrl.includes('schema=')) return rawUrl;
-    return rawUrl.includes('?') ? `${rawUrl}&schema=silcar` : `${rawUrl}?schema=silcar`;
+    if (rawUrl.includes('schema=')) {
+      return rawUrl.replace(/schema=[^&]+/, `schema=${targetSchema}`);
+    }
+    return rawUrl.includes('?') ? `${rawUrl}&schema=${targetSchema}` : `${rawUrl}?schema=${targetSchema}`;
   }
 }
 

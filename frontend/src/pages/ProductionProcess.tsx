@@ -428,7 +428,7 @@ export const ProductionProcess: React.FC = () => {
   const StageIcon = useMemo(() => STAGES.find((s) => s.key === activeStage)?.icon || Layers, [activeStage]);
   const currentMachineLocked = user?.role === 'MACHINE' && user.machine?.type?.toUpperCase() === activeStage;
   const canUseConsumptions = activeStage === 'IMPRESION' || activeStage === 'LAMINACION';
-  const canUseMaterialLots = activeStage === 'IMPRESION' || activeStage === 'LAMINACION';
+  const canUseMaterialLots = activeStage === 'IMPRESION' || activeStage === 'LAMINACION' || activeStage === 'REFILADO';
   const canUseOperationalMeters = activeStage === 'IMPRESION' || activeStage === 'LAMINACION';
 
   const orderProductOptions = useMemo(() => {
@@ -560,7 +560,9 @@ export const ProductionProcess: React.FC = () => {
             }))
           : [createInitialMetricEntry()]
       );
+    }
 
+    if (activeStage === 'IMPRESION' || activeStage === 'LAMINACION' || activeStage === 'REFILADO') {
       setMaterialLots(
         stageProcess?.materialLots?.length
           ? stageProcess.materialLots.map((lot: any) => ({
@@ -851,7 +853,19 @@ export const ProductionProcess: React.FC = () => {
       }
 
       if (activeStage === 'REFILADO') {
+        payload.materialLots = materialLots
+          .map((lot) => ({
+            lotNumber: lot.lotNumber.trim(),
+            kg: parseFloat(lot.kg) || 0,
+            initialMeters: parseFloat(lot.initialMeters) || 0,
+            addedMeters: parseFloat(lot.addedMeters) || 0,
+            finalMeters: parseFloat(lot.finalMeters) || 0,
+            observations: lot.observations.trim() || undefined
+          }))
+          .filter((lot) => lot.lotNumber || lot.kg > 0 || lot.initialMeters > 0 || lot.addedMeters > 0 || lot.finalMeters > 0);
+
         payload.refiladoData = {
+          exitSense: stageData.exitSense || undefined,
           tacaRight: stageData.tacaRight || undefined,
           tacaLeft: stageData.tacaLeft || undefined,
           dePie: Boolean(stageData.dePie),
@@ -888,7 +902,7 @@ export const ProductionProcess: React.FC = () => {
             .map((out) => ({
               productId: out.productId ? parseInt(out.productId, 10) : undefined,
               productName: out.productName || undefined,
-              bagQty: parseInt(out.bagQty, 10) || 0,
+              bagQty: parseInt(String(out.bagQty).replace(/\./g, '').replace(/,/g, ''), 10) || 0,
               notes: out.notes || undefined
             }))
             .filter((out) => out.bagQty > 0 || out.productName)
@@ -911,6 +925,7 @@ export const ProductionProcess: React.FC = () => {
       } else if (activeStage === 'REFILADO') {
         payload.specificData = {
           ...(payload.refiladoData || {}),
+          materialLots: payload.materialLots || [],
           scrapEntries: payload.scrapEntries || []
         };
       } else if (activeStage === 'CONFECCION') {
@@ -2125,6 +2140,35 @@ export const ProductionProcess: React.FC = () => {
                           <input name="mixProportion" value={stageData.mixProportion} onChange={handleInputChange} type="text" className="input" placeholder="Ej: 100:15" />
                         </div>
                       )}
+
+                      {activeStage === 'REFILADO' && (
+                        <>
+                          <div>
+                            <label className="label">Sentido Salida Cliente</label>
+                            <input name="exitSense" value={stageData.exitSense} onChange={handleInputChange} type="text" className="input" placeholder="Ej: Bobinado exterior" />
+                          </div>
+                          <div>
+                            <label className="label">Ancho Espira (mm)</label>
+                            <input name="anchoEspira" value={stageData.anchoEspira} onChange={handleInputChange} type="number" className="input" placeholder="0" />
+                          </div>
+                          <div>
+                            <label className="label">Diámetro Bobina (mm)</label>
+                            <input name="coilDiameter" value={stageData.coilDiameter} onChange={handleInputChange} type="number" className="input" placeholder="0" />
+                          </div>
+                          <div>
+                            <label className="label">Posición Taca (Der/Izq)</label>
+                            <input name="tacaDerIzq" value={stageData.tacaDerIzq} onChange={handleInputChange} type="text" className="input" placeholder="Ej: Derecha" />
+                          </div>
+                          <div>
+                            <label className="label">Ancho Espira Final (mm)</label>
+                            <input name="finalAnchoEspira" value={stageData.finalAnchoEspira} onChange={handleInputChange} type="number" className="input" placeholder="0" />
+                          </div>
+                          <div>
+                            <label className="label">Sentido Salida Final</label>
+                            <input name="finalExitSense" value={stageData.finalExitSense} onChange={handleInputChange} type="text" className="input" placeholder="Ej: Taca hacia afuera" />
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     {/* METRIC ENTRIES TABLE (Impresión y Laminación) */}
@@ -2401,6 +2445,57 @@ export const ProductionProcess: React.FC = () => {
                               </button>
                             </div>
                           ))}
+                        </div>
+
+                        {/* DESGLOSE DE SCRAP REFILADO */}
+                        <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1.25rem', marginTop: '1.5rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                            <div>
+                              <h4 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Desglose de Scrap Refilado</h4>
+                              <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                                Total scrap refilado: <strong style={{ color: 'var(--danger)' }}>{totalRefiladoScrapKg.toFixed(1)} kg</strong>
+                              </p>
+                            </div>
+                            <button type="button" onClick={addScrapEntry} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1rem' }}>
+                              <Plus size={16} />
+                              <span>Agregar Scrap</span>
+                            </button>
+                          </div>
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                            {refiladoScrapEntries.map((scrap, index) => (
+                              <div key={index} style={{ display: 'grid', gridTemplateColumns: '180px 1fr auto', gap: '0.75rem', alignItems: 'end', background: 'rgba(15, 23, 42, 0.35)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                                <div>
+                                  <label className="label">Scrap (kg)</label>
+                                  <input
+                                    value={scrap.kg}
+                                    onChange={(e) => updateScrapEntry(index, 'kg', e.target.value)}
+                                    type="number"
+                                    className="input"
+                                    placeholder="0"
+                                    style={{ fontSize: '1.05rem', fontWeight: 800 }}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="label">Motivo / Descripción</label>
+                                  <input
+                                    value={scrap.description}
+                                    onChange={(e) => updateScrapEntry(index, 'description', e.target.value)}
+                                    className="input"
+                                    placeholder="Ej: Refile lateral, empalme defectuoso, arrugas..."
+                                  />
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeScrapEntry(index)}
+                                  title="Quitar scrap"
+                                  style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.25)', color: 'var(--danger)', borderRadius: '8px', padding: '0.75rem', cursor: 'pointer' }}
+                                >
+                                  <Trash2 size={18} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     )}
@@ -2856,10 +2951,26 @@ export const ProductionProcess: React.FC = () => {
                 marginBottom: '1.5rem',
                 fontSize: '0.85rem',
                 display: 'flex',
-                justifyContent: 'space-between'
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem'
               }}>
-                <span>Metros registrados: <strong style={{ color: 'white' }}>{metricTotals.meters.toFixed(1)} m</strong></span>
-                <span>Scrap: <strong style={{ color: 'var(--danger)' }}>{metricTotals.scrapKg.toFixed(1)} kg</strong></span>
+                {activeStage === 'REFILADO' ? (
+                  <>
+                    <span>Refilado: <strong style={{ color: 'white' }}>{totalOutputKg.toFixed(1)} kg</strong></span>
+                    <span>Scrap: <strong style={{ color: 'var(--danger)' }}>{totalRefiladoScrapKg.toFixed(1)} kg</strong></span>
+                  </>
+                ) : activeStage === 'CONFECCION' ? (
+                  <>
+                    <span>Bolsas: <strong style={{ color: 'white' }}>{totalConfeccionBags.toLocaleString('es-AR')}</strong></span>
+                    <span>Scrap: <strong style={{ color: 'var(--danger)' }}>{(parseFloat(stageData.scrapKg) || 0).toFixed(1)} kg</strong></span>
+                  </>
+                ) : (
+                  <>
+                    <span>Metros registrados: <strong style={{ color: 'white' }}>{metricTotals.meters.toFixed(1)} m</strong></span>
+                    <span>Scrap: <strong style={{ color: 'var(--danger)' }}>{metricTotals.scrapKg.toFixed(1)} kg</strong></span>
+                  </>
+                )}
                 <span>Tiempo: <strong style={{ color: 'var(--accent)' }}>{formatDuration(currentStageTotalMinutes)}</strong></span>
               </div>
             )}

@@ -880,13 +880,13 @@ export const OrderDetail: React.FC = () => {
                       </div>
                     )}
 
-                    {p.type !== 'REFILADO' && p.type !== 'CONFECCION' && p.materialLots && p.materialLots.length > 0 && (
+                    {p.type !== 'CONFECCION' && p.materialLots && p.materialLots.length > 0 && (
                       <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Lotes de Material:</p>
+                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Lotes de Material / Bobinas Madre:</p>
                         {p.materialLots.map((l: any) => (
                           <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem' }}>
-                            <span>Lote: {l.lotNumber}</span>
-                            <span>{l.kg || 0} kg / {l.totalUsedMeters} kg usados</span>
+                            <span>Lote: {l.lotNumber || 'S/N'}</span>
+                            <span>{l.kg ? `${l.kg} kg inicial` : ''} {l.totalUsedMeters ? `/ ${l.totalUsedMeters} kg usados` : ''}</span>
                           </div>
                         ))}
                       </div>
@@ -899,6 +899,18 @@ export const OrderDetail: React.FC = () => {
                           <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', gap: '1rem' }}>
                             <span>{entry.description || 'Tramo'}</span>
                             <span>{entry.meters || 0} m / {entry.scrapKg || 0} kg scrap{entry.coilCount ? ` / ${entry.coilCount} bobinas` : ''}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {p.scrapEntries && p.scrapEntries.length > 0 && (
+                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--danger)', marginBottom: '0.25rem' }}>Desglose de Scrap:</p>
+                        {p.scrapEntries.map((entry: any) => (
+                          <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', gap: '1rem' }}>
+                            <span>{entry.description || 'Scrap'}</span>
+                            <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{entry.kg || 0} kg</span>
                           </div>
                         ))}
                       </div>
@@ -1120,7 +1132,22 @@ const StageCard = ({
   const { user } = useAuth();
   const approved = Boolean(order?.[stage.field]);
   const checklistSaved = order?.checklists?.some((item: any) => item.stage === stage.value);
-  const qualitySaved = order?.qualityControls?.some((item: any) => item.stage === stage.value);
+  
+  // Extract quality status for this stage
+  const qualityRecord = order?.qualityControls?.find((item: any) => item.stage === stage.value);
+  let qualityStatus = 'NO_CARGADO';
+  if (qualityRecord) {
+    try {
+      const parsed = JSON.parse(qualityRecord.data);
+      qualityStatus = parsed.status || 'APROBADO';
+    } catch {
+      qualityStatus = 'APROBADO';
+    }
+  }
+
+  const qualityOk = qualityStatus === 'APROBADO';
+  const qualityObserved = qualityStatus === 'OBSERVADO';
+  const qualityRejected = qualityStatus === 'RECHAZADO';
   const canEditPlant = user?.role === 'ADMIN' || user?.role === 'MACHINE' || user?.role === 'ENCARGADO_PLANTA';
 
   return (
@@ -1132,13 +1159,29 @@ const StageCard = ({
             Marca la etapa como aprobada y carga solo lo necesario.
           </p>
         </div>
-        <ApprovalToggle orderId={order.id} field={stage.field} checked={approved} />
+        <ApprovalToggle orderId={order.id} field={stage.field} checked={approved} qualityRejected={qualityRejected} />
       </div>
 
       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
-        <MiniStatus label="Aprobacion" ok={approved} />
+        <MiniStatus label="Aprobación" ok={approved} />
         <MiniStatus label="Checklist" ok={checklistSaved} />
-        <MiniStatus label="Calidad" ok={qualitySaved} />
+        <MiniStatus
+          label={
+            qualityStatus === 'NO_CARGADO'
+              ? 'Calidad (Pendiente)'
+              : `Calidad: ${qualityStatus}`
+          }
+          variant={
+            qualityRejected
+              ? 'danger'
+              : qualityObserved
+                ? 'warning'
+                : qualityOk
+                  ? 'success'
+                  : 'neutral'
+          }
+          ok={qualityOk}
+        />
       </div>
 
       {canEditPlant && (
@@ -1152,7 +1195,7 @@ const StageCard = ({
           <button className="btn" onClick={onOpenQuality} style={{ border: '1px solid var(--border)', color: 'var(--text-main)', backgroundColor: 'rgba(255,255,255,0.03)' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <FlaskConical size={16} />
-              <span>{qualitySaved ? 'Editar calidad' : 'Cargar calidad'}</span>
+              <span>{qualityRecord ? 'Editar calidad' : 'Cargar calidad'}</span>
             </span>
           </button>
         </div>
@@ -1161,17 +1204,33 @@ const StageCard = ({
   );
 };
 
-const ApprovalToggle = ({ orderId, field, checked, disabled }: { orderId: number; field: string; checked: boolean; disabled?: boolean }) => {
+const ApprovalToggle = ({
+  orderId,
+  field,
+  checked,
+  disabled,
+  qualityRejected
+}: {
+  orderId: number;
+  field: string;
+  checked: boolean;
+  disabled?: boolean;
+  qualityRejected?: boolean;
+}) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [value, setValue] = useState(checked);
-  const isDisabled = disabled || user?.role !== 'ADMIN';
+  const isDisabled = disabled || user?.role !== 'ADMIN' || qualityRejected;
 
   useEffect(() => {
     setValue(checked);
   }, [checked]);
 
   const toggle = async () => {
+    if (qualityRejected) {
+      alert('No se puede aprobar una etapa con control de calidad RECHAZADO.');
+      return;
+    }
     setLoading(true);
     try {
       await api.put(`/orders/${orderId}`, { [field]: !value });
@@ -1190,38 +1249,98 @@ const ApprovalToggle = ({ orderId, field, checked, disabled }: { orderId: number
       className="btn"
       onClick={toggle}
       disabled={loading || isDisabled}
+      title={qualityRejected ? 'Etapa con Calidad RECHAZADA - No puede aprobarse' : ''}
       style={{
         minWidth: '150px',
-        border: value ? '1px solid rgba(34, 197, 94, 0.4)' : '1px solid var(--border)',
-        backgroundColor: value ? 'rgba(34, 197, 94, 0.16)' : 'rgba(255,255,255,0.03)',
-        color: value ? '#86efac' : 'var(--text-main)',
-        opacity: isDisabled ? 0.5 : 1
+        border: qualityRejected
+          ? '1px solid rgba(239, 68, 68, 0.4)'
+          : value
+            ? '1px solid rgba(34, 197, 94, 0.4)'
+            : '1px solid var(--border)',
+        backgroundColor: qualityRejected
+          ? 'rgba(239, 68, 68, 0.12)'
+          : value
+            ? 'rgba(34, 197, 94, 0.16)'
+            : 'rgba(255,255,255,0.03)',
+        color: qualityRejected ? '#fca5a5' : value ? '#86efac' : 'var(--text-main)',
+        opacity: isDisabled ? 0.6 : 1,
+        cursor: isDisabled ? 'not-allowed' : 'pointer'
       }}
     >
-      <span>{loading ? 'Guardando...' : value ? 'Etapa aprobada' : 'Marcar aprobada'}</span>
+      <span>
+        {loading
+          ? 'Guardando...'
+          : qualityRejected
+            ? 'Rechazado en Calidad'
+            : value
+              ? 'Etapa aprobada'
+              : 'Marcar aprobada'}
+      </span>
     </button>
   );
 };
 
-const MiniStatus = ({ label, ok }: { label: string; ok: boolean }) => (
-  <span
-    style={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '0.45rem',
-      padding: '0.35rem 0.7rem',
-      borderRadius: '999px',
-      border: '1px solid var(--border)',
-      backgroundColor: ok ? 'rgba(34, 197, 94, 0.12)' : 'rgba(255,255,255,0.03)',
-      color: ok ? '#86efac' : 'var(--text-muted)',
-      fontSize: '0.78rem',
-      fontWeight: 700
-    }}
-  >
-    <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: ok ? '#22c55e' : '#64748b' }} />
-    {label}
-  </span>
-);
+const MiniStatus = ({
+  label,
+  ok,
+  variant
+}: {
+  label: string;
+  ok?: boolean;
+  variant?: 'success' | 'warning' | 'danger' | 'neutral';
+}) => {
+  let resolvedVariant = variant;
+  if (!resolvedVariant) {
+    resolvedVariant = ok ? 'success' : 'neutral';
+  }
+
+  const styles = {
+    success: {
+      bg: 'rgba(34, 197, 94, 0.12)',
+      border: 'rgba(34, 197, 94, 0.3)',
+      text: '#86efac',
+      dot: '#22c55e'
+    },
+    warning: {
+      bg: 'rgba(245, 158, 11, 0.12)',
+      border: 'rgba(245, 158, 11, 0.3)',
+      text: '#fde047',
+      dot: '#eab308'
+    },
+    danger: {
+      bg: 'rgba(239, 68, 68, 0.12)',
+      border: 'rgba(239, 68, 68, 0.3)',
+      text: '#fca5a5',
+      dot: '#ef4444'
+    },
+    neutral: {
+      bg: 'rgba(255, 255, 255, 0.03)',
+      border: 'var(--border)',
+      text: 'var(--text-muted)',
+      dot: '#64748b'
+    }
+  }[resolvedVariant];
+
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '0.45rem',
+        padding: '0.35rem 0.7rem',
+        borderRadius: '999px',
+        border: `1px solid ${styles.border}`,
+        backgroundColor: styles.bg,
+        color: styles.text,
+        fontSize: '0.78rem',
+        fontWeight: 700
+      }}
+    >
+      <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: styles.dot }} />
+      {label}
+    </span>
+  );
+};
 
 const updateChecklistItem = (
   setChecklistItems: React.Dispatch<React.SetStateAction<any[]>>,
