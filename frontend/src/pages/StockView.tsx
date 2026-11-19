@@ -41,8 +41,8 @@ export const StockView: React.FC = () => {
                 ]);
                 
                 const allItems = [
-                    ...pRes.data.map((p: any) => ({ ...p, category: 'PRODUCTO', stockLevel: p.stock?.stockActual || 0, minStock: p.stock?.minStock || 100 })),
-                    ...sRes.data.map((s: any) => ({ ...s, category: s.type || 'INSUMO', stockLevel: s.stock?.stockActual || 0, minStock: s.stock?.minStock || 100 }))
+                    ...pRes.data.map((p: any) => ({ ...p, category: 'PRODUCTO', stockLevel: p.stock?.stockActual || 0, minStock: p.stock?.minStock ?? 100 })),
+                    ...sRes.data.map((s: any) => ({ ...s, category: s.type || 'INSUMO', stockLevel: s.stock?.stockActual || 0, minStock: s.stock?.minStock ?? 100 }))
                 ];
                 setItems(allItems);
             } catch (err) {
@@ -74,9 +74,23 @@ export const StockView: React.FC = () => {
         }
     };
 
-    const updatePrice = async (item: any, newPrice: string) => {
-        const parsedPrice = newPrice === '' ? null : parseFloat(newPrice.replace(',', '.'));
+    const updatePrice = async (item: any, newPrice: string, inputElement?: HTMLInputElement) => {
+        const revertInput = () => {
+            if (inputElement) {
+                inputElement.value = item.price !== null && item.price !== undefined ? String(item.price) : '';
+            }
+        };
+
+        const trimmed = newPrice.trim();
+        if (trimmed !== '' && !/^-?\d+(\.\d+)?$/.test(trimmed.replace(',', '.'))) {
+            revertInput();
+            alert('El precio debe ser un número válido mayor o igual a 0');
+            return;
+        }
+
+        const parsedPrice = trimmed === '' ? null : parseFloat(trimmed.replace(',', '.'));
         if (parsedPrice !== null && (Number.isNaN(parsedPrice) || parsedPrice < 0)) {
+            revertInput();
             alert('El precio debe ser un número mayor o igual a 0');
             return;
         }
@@ -84,18 +98,31 @@ export const StockView: React.FC = () => {
             await api.put('/stock/price', {
                 productId: item.category === 'PRODUCTO' ? item.id : null,
                 supplyId: item.category !== 'PRODUCTO' ? item.id : null,
-                price: newPrice
+                price: trimmed === '' ? null : trimmed
             });
             setItems(prev => prev.map(i => i.id === item.id && i.category === item.category ? { ...i, price: Number.isFinite(parsedPrice) ? parsedPrice : null } : i));
         } catch (e: any) {
+            revertInput();
             alert(e?.response?.data?.error || 'Error al actualizar el precio');
         }
+    };
+
+    const isCategoryMatch = (itemCategory: string, selectedFilter: string) => {
+        if (selectedFilter === 'ALL') return true;
+        if (selectedFilter === 'PRODUCTO') return itemCategory === 'PRODUCTO';
+        if (selectedFilter === 'INSUMO') {
+            return ['INSUMO', 'TINTA', 'ADHESIVO', 'SOLVENTE', 'RETICULANTE'].includes(itemCategory.toUpperCase());
+        }
+        if (selectedFilter === 'MATERIAL') {
+            return ['MATERIAL', 'SUSTRATO', 'POLIETILENO', 'BOPP', 'POLIESTER', 'NYLON'].includes(itemCategory.toUpperCase());
+        }
+        return itemCategory.toUpperCase() === selectedFilter.toUpperCase();
     };
 
     const filteredItems = items.filter(item => {
         const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                              item.code.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesCategory = filterCategory === "ALL" || item.category === filterCategory;
+        const matchesCategory = isCategoryMatch(item.category, filterCategory);
         return matchesSearch && matchesCategory;
     });
 
@@ -165,7 +192,8 @@ export const StockView: React.FC = () => {
                     </thead>
                     <tbody>
                         {filteredItems.map(item => {
-                            const isLow = item.stockLevel < (item.minStock || 100);
+                            const effectiveMinStock = item.minStock ?? 100;
+                            const isLow = item.stockLevel < effectiveMinStock;
                             return (
                                 <tr key={`${item.category}-${item.id}`} style={{ 
                                     borderBottom: '1px solid var(--border)', 
@@ -214,7 +242,7 @@ export const StockView: React.FC = () => {
                                                 min="0"
                                                 step="0.01"
                                                 defaultValue={item.price ?? ''}
-                                                onBlur={(e) => updatePrice(item, e.target.value)}
+                                                onBlur={(e) => updatePrice(item, e.target.value, e.target)}
                                                 className="input"
                                                 placeholder="Sin precio"
                                                 style={{ width: '110px', padding: '0.4rem', fontSize: '0.875rem' }}

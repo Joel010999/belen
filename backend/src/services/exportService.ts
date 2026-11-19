@@ -56,7 +56,7 @@ export const exportProductsCSV = async () => {
     include: { stock: true }
   });
 
-  const header = ['Tipo', 'Código', 'Nombre', 'Descripción', 'Unidad', 'Stock'].join(';');
+  const header = ['Tipo', 'Código', 'Nombre', 'Descripción', 'Unidad', 'Stock', 'Precio (USD)'].join(';');
   
   const pRows = products.map(p => [
     'PRODUCTO',
@@ -64,7 +64,8 @@ export const exportProductsCSV = async () => {
     p.name,
     p.description || '',
     p.unit,
-    p.stock?.stockActual || 0
+    p.stock?.stockActual || 0,
+    p.price !== null && p.price !== undefined ? Number(p.price).toFixed(2) : ''
   ].map(val => `"${val}"`).join(';'));
 
   const sRows = supplies.map(s => [
@@ -73,7 +74,8 @@ export const exportProductsCSV = async () => {
     s.name,
     '',
     s.unit,
-    s.stock?.stockActual || 0
+    s.stock?.stockActual || 0,
+    s.price !== null && s.price !== undefined ? Number(s.price).toFixed(2) : ''
   ].map(val => `"${val}"`).join(';'));
 
   return [header, ...pRows, ...sRows].join('\n');

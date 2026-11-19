@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { SummaryCard } from '../components/SummaryCard';
 import { ClipboardList, AlertCircle, FileCheck, FileOutput, Package, TrendingDown, Layers, Droplets, Scissors, PackageCheck } from 'lucide-react';
 import { getOperationalStatusLabel, getOrderOperationalStatus, getStageLabel } from '../utils/orderStage';
 
 export const Dashboard: React.FC = () => {
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     openOrders: 0,
     finishedOrders: 0,
     pendingControl: 0,
-    availableStock: 0,
+    availableStockKg: 0,
+    availableStockMeters: 0,
     lowStockAlerts: 0,
     totalProcessedMeters: 0,
     totalScrapKg: 0,
@@ -45,13 +48,13 @@ export const Dashboard: React.FC = () => {
         const openOrders = operationalOrders.filter((order: any) => order.operationalStatus !== 'FINALIZADA').length;
         const finishedOrders = operationalOrders.filter((order: any) => order.operationalStatus === 'FINALIZADA').length;
 
-        const stockItems = [
-          ...productsRes.data.map((product: any) => product.stock).filter(Boolean),
-          ...supplysToStocks(suppliesRes.data)
-        ];
+        const productStockItems = productsRes.data.map((product: any) => product.stock).filter(Boolean);
+        const supplyStockItems = supplysToStocks(suppliesRes.data);
+        const allStockItems = [...productStockItems, ...supplyStockItems];
 
-        const availableStock = stockItems.reduce((acc: number, item: any) => acc + (item?.stockActual || 0), 0);
-        const lowStockAlerts = stockItems.filter((item: any) => (item?.stockActual || 0) < (item?.minStock || 100)).length;
+        const availableStockMeters = productStockItems.reduce((acc: number, item: any) => acc + (item?.stockActual || 0), 0);
+        const availableStockKg = supplyStockItems.reduce((acc: number, item: any) => acc + (item?.stockActual || 0), 0);
+        const lowStockAlerts = allStockItems.filter((item: any) => (item?.stockActual || 0) < (item?.minStock ?? 100)).length;
 
         setStats((prev) => ({
           ...prev,
@@ -63,8 +66,9 @@ export const Dashboard: React.FC = () => {
           laminationOrders,
           refiladoOrders,
           confeccionOrders,
-          availableStock,
-          lowStockAlerts
+          availableStockKg: statsRes.data?.stats?.availableStockKg ?? availableStockKg,
+          availableStockMeters: statsRes.data?.stats?.availableStockMeters ?? availableStockMeters,
+          lowStockAlerts: statsRes.data?.stats?.lowStockAlerts ?? lowStockAlerts
         }));
 
         setRecentOrders(operationalOrders.slice(0, 5));
@@ -91,7 +95,13 @@ export const Dashboard: React.FC = () => {
         <SummaryCard title="Ordenes Activas" value={stats.openOrders.toString()} icon={ClipboardList} color="var(--primary)" trend="En curso" />
         <SummaryCard title="Finalizadas" value={stats.finishedOrders.toString()} icon={FileCheck} color="var(--success)" trend="Cerradas" />
         <SummaryCard title="Pend. Control" value={stats.pendingControl.toString()} icon={AlertCircle} color="var(--warning)" trend="Supervisor" />
-        <SummaryCard title="Stock Operativo" value={`${stats.availableStock.toLocaleString()} kg`} icon={Package} color="var(--accent)" />
+        <SummaryCard 
+          title="Stock Insumos" 
+          value={`${stats.availableStockKg.toLocaleString()} kg`} 
+          icon={Package} 
+          color="var(--accent)" 
+          trend={`${stats.availableStockMeters.toLocaleString()} m prod.`}
+        />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
@@ -124,8 +134,17 @@ export const Dashboard: React.FC = () => {
           </thead>
           <tbody>
             {recentOrders.map((order) => (
-              <tr key={order.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                <td style={{ padding: '1rem 0', fontWeight: 700 }}>{order.orderNumber}</td>
+              <tr 
+                key={order.id} 
+                onClick={() => navigate(`/ordenes/${order.id}`)}
+                style={{ 
+                  borderBottom: '1px solid var(--border)',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s'
+                }}
+                className="dashboard-recent-row"
+              >
+                <td style={{ padding: '1rem 0', fontWeight: 700, color: 'var(--primary)' }}>{order.orderNumber}</td>
                 <td style={{ color: 'var(--text-muted)' }}>{order.client?.name}</td>
                 <td>{order.product?.name || order.products?.[0]?.product?.name || '-'}</td>
                 <td>{getStageLabel(order.currentStage)}</td>

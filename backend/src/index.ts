@@ -95,7 +95,13 @@ app.get('/api/supplies', authenticateToken, requireRoles('ADMIN', 'MACHINE', 'VE
 
 app.get('/api/exchange-rate/usd-official', authenticateToken, async (req, res) => {
   try {
-    res.json(await getCurrentUsdExchangeRate());
+    const forceSync = req.query.sync === 'true' || req.query.force === 'true';
+    if (forceSync) {
+      const { fetchOfficialUsdRate } = await import('./services/exchangeRateService');
+      res.json(await fetchOfficialUsdRate());
+    } else {
+      res.json(await getCurrentUsdExchangeRate());
+    }
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
@@ -153,7 +159,7 @@ app.put('/api/stock/config', authenticateToken, requireRoles('ADMIN'), async (re
       }
     });
     res.json(updated);
-  } catch(e: any) {
+  } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
 });
@@ -161,12 +167,16 @@ app.put('/api/stock/config', authenticateToken, requireRoles('ADMIN'), async (re
 app.put('/api/stock/price', authenticateToken, requireRoles('ADMIN'), async (req, res) => {
   const { productId, supplyId, price } = req.body;
   try {
-    const parsedPrice = price === '' || price === null || price === undefined
-      ? null
-      : parseFloat(String(price).replace(',', '.'));
-
-    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
-      return res.status(400).json({ error: 'El precio debe ser cero o mayor' });
+    let parsedPrice: number | null = null;
+    if (price !== '' && price !== null && price !== undefined) {
+      const normalized = String(price).trim().replace(',', '.');
+      if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+        return res.status(400).json({ error: 'El precio debe ser un número válido' });
+      }
+      parsedPrice = Number(normalized);
+      if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+        return res.status(400).json({ error: 'El precio debe ser cero o mayor' });
+      }
     }
 
     if (productId) {
@@ -192,7 +202,7 @@ app.put('/api/stock/price', authenticateToken, requireRoles('ADMIN'), async (req
     }
 
     res.status(400).json({ error: 'Debe indicar producto o insumo' });
-  } catch(e: any) {
+  } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
 });
@@ -211,7 +221,7 @@ app.get('/api/audit', authenticateToken, requireRoles('ADMIN', 'ENCARGADO_PLANTA
       details: sanitizeAuditDetailsString(l.details)
     }));
     res.json(sanitizedLogs);
-  } catch(e: any) {
+  } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
 });
@@ -221,22 +231,39 @@ app.get('/api/audit/export', authenticateToken, requireRoles('ADMIN'), async (re
     const logs = await prisma.systemAuditLog.findMany({
       orderBy: { date: 'desc' }
     });
-    
+
+    const formatAuditDateAR = (date: Date) => {
+      try {
+        return new Intl.DateTimeFormat('es-AR', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).format(date).replace(',', '');
+      } catch {
+        return date.toISOString();
+      }
+    };
+
     const header = 'Fecha;Accion;Entidad;Usuario ID;Detalles\n';
     const rows = logs.map(l => {
-      const dateStr = l.date.toISOString();
+      const dateStr = formatAuditDateAR(l.date);
       const sanitized = sanitizeAuditDetailsString(l.details);
       const detailsStr = sanitized ? sanitized.replace(/;/g, ',').replace(/\n/g, ' ') : '';
       return `${dateStr};${l.action};${l.entity};${l.userId || l.userStr || 'Sistema'};${detailsStr}`;
     }).join('\n');
-    
+
     const bom = Buffer.from('\uFEFF', 'utf-8');
     const content = Buffer.concat([bom, Buffer.from(header + rows, 'utf-8')]);
-    
+
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename=auditoria_silcar.csv');
     res.send(content);
-  } catch(e: any) {
+  } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
 });
@@ -245,7 +272,7 @@ app.delete('/api/audit', authenticateToken, requireRoles('ADMIN'), async (req, r
   try {
     await prisma.systemAuditLog.deleteMany({});
     res.json({ message: 'Historial de auditoría vaciado' });
-  } catch(e: any) {
+  } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
 });

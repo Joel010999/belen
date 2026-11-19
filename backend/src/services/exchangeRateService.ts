@@ -20,8 +20,9 @@ const toDateParam = (date: Date) => {
 
 export const parseExchangeRate = (value: any) => {
   if (value === undefined || value === null || value === '') return null;
-  const normalized = String(value).replace(',', '.').trim();
-  const parsed = parseFloat(normalized);
+  const normalized = String(value).trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
+  const parsed = Number(normalized);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
@@ -101,6 +102,10 @@ export const fetchOfficialUsdRate = async (): Promise<ExchangeRateResult> => {
 };
 
 export const getCurrentUsdExchangeRate = async (): Promise<ExchangeRateResult> => {
+  const stored = await readStoredRate('CACHE');
+  if (stored.rate && stored.source === 'MANUAL') {
+    return stored;
+  }
   try {
     return await fetchOfficialUsdRate();
   } catch (error: any) {

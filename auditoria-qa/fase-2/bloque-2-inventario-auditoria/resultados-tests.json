@@ -1,0 +1,187 @@
+[
+  {
+    "id": "BUG-A1-05",
+    "status": "PASS",
+    "message": "Productos reducidos a 2 tras eliminar fila secundaria"
+  },
+  {
+    "id": "BUG-A1-05",
+    "status": "PASS",
+    "message": "Metros recalculados exactamente a 1500 (1000 + 500) en lugar de conservar 4000"
+  },
+  {
+    "id": "BUG-A1-05",
+    "status": "PASS",
+    "message": "Metros vacíos cuando no quedan productos secundarios con metros"
+  },
+  {
+    "id": "A4-F10",
+    "status": "PASS",
+    "message": "CurrentStock.upsert persiste minStock = 0 en BD"
+  },
+  {
+    "id": "A4-F10",
+    "status": "PASS",
+    "message": "item.minStock ?? 100 evalúa 0 y NO 100"
+  },
+  {
+    "id": "A4-F10",
+    "status": "PASS",
+    "message": "Stock actual 50 no genera falsa alerta cuando minStock es 0"
+  },
+  {
+    "id": "A4-F03",
+    "status": "PASS",
+    "message": "parseExchangeRate admite float con punto"
+  },
+  {
+    "id": "A4-F03",
+    "status": "PASS",
+    "message": "parseExchangeRate admite float con coma"
+  },
+  {
+    "id": "A4-F03",
+    "status": "PASS",
+    "message": "parseExchangeRate rechaza estrictamente sufijos alfanuméricos \"1234abc\""
+  },
+  {
+    "id": "A4-F03",
+    "status": "PASS",
+    "message": "parseExchangeRate rechaza números negativos"
+  },
+  {
+    "id": "A4-F03",
+    "status": "PASS",
+    "message": "saveManualUsdExchangeRate guarda tasa MANUAL"
+  },
+  {
+    "id": "A4-F03",
+    "status": "PASS",
+    "message": "getCurrentUsdExchangeRate respeta cotización MANUAL sin destruirla"
+  },
+  {
+    "id": "A4-F04",
+    "status": "PASS",
+    "message": "Header incluye columna \"Precio (USD)\""
+  },
+  {
+    "id": "A4-F04",
+    "status": "PASS",
+    "message": "Header coincide con estructura esperada delimitada por punto y coma"
+  },
+  {
+    "id": "A4-F04",
+    "status": "PASS",
+    "message": "CSV contiene registros de productos e insumos exportados"
+  },
+  {
+    "id": "A4-F06",
+    "status": "PASS",
+    "message": "Filtro INSUMO incluye TINTA"
+  },
+  {
+    "id": "A4-F06",
+    "status": "PASS",
+    "message": "Filtro INSUMO incluye ADHESIVO"
+  },
+  {
+    "id": "A4-F06",
+    "status": "PASS",
+    "message": "Filtro INSUMO incluye SOLVENTE"
+  },
+  {
+    "id": "A4-F06",
+    "status": "PASS",
+    "message": "Filtro INSUMO excluye PRODUCTO"
+  },
+  {
+    "id": "A4-F06",
+    "status": "PASS",
+    "message": "Filtro MATERIAL incluye BOPP"
+  },
+  {
+    "id": "A4-F06",
+    "status": "PASS",
+    "message": "Filtro PRODUCTO incluye PRODUCTO"
+  },
+  {
+    "id": "A4-F07",
+    "status": "PASS",
+    "message": "Registro de auditoría creado por mutación en SystemSetting"
+  },
+  {
+    "id": "A4-F07",
+    "status": "PASS",
+    "message": "userId propagado correctamente (999 === 999)"
+  },
+  {
+    "id": "A4-F07",
+    "status": "PASS",
+    "message": "userStr propagado correctamente (admin_test_qa)"
+  },
+  {
+    "id": "A4-F12",
+    "status": "PASS",
+    "message": "Fecha formateada en hora local argentina 24h: 18/11/2026 13:16:43"
+  },
+  {
+    "id": "A4-F12",
+    "status": "PASS",
+    "message": "Formato no contiene marcas ISO UTC (T, Z)"
+  },
+  {
+    "id": "A4-F14",
+    "status": "PASS",
+    "message": "Precio válido aceptado"
+  },
+  {
+    "id": "A4-F14",
+    "status": "PASS",
+    "message": "Precio con sufijo alfanumérico \"42.5abc\" rechazado"
+  },
+  {
+    "id": "A4-F14",
+    "status": "PASS",
+    "message": "Precio negativo \"-15\" rechazado"
+  },
+  {
+    "id": "A4-F15",
+    "status": "PASS",
+    "message": "getCostStats retorna lista de órdenes con consumos"
+  },
+  {
+    "id": "A4-F15",
+    "status": "PASS",
+    "message": "10kg plan vs 12kg real da +20%"
+  },
+  {
+    "id": "A4-F15",
+    "status": "PASS",
+    "message": "0kg plan vs 5kg real da null (se muestra \"Sin plan\" en UI en lugar de 0.00%)"
+  },
+  {
+    "id": "A4-F15",
+    "status": "PASS",
+    "message": "0kg plan vs 0kg real da 0%"
+  },
+  {
+    "id": "A4-F09",
+    "status": "PASS",
+    "message": "Stats incluye availableStockKg"
+  },
+  {
+    "id": "A4-F09",
+    "status": "PASS",
+    "message": "Stats incluye availableStockMeters"
+  },
+  {
+    "id": "A4-F09",
+    "status": "PASS",
+    "message": "Stats incluye openOrders"
+  },
+  {
+    "id": "A4-F09",
+    "status": "PASS",
+    "message": "Stats incluye pendingControl"
+  }
+]

@@ -11,6 +11,7 @@ dotenv.config();
 import { PrismaClient } from '@prisma/client';
 import { pickAvailableBadgeColor } from '../utils/userColorUtils';
 import { sanitizeAuditDetails } from '../utils/sanitizeUtils';
+import { getAuditContext } from './auditContext';
 
 function getSilcarDatabaseUrl(rawUrl: string): string {
   if (!rawUrl) return '';
@@ -63,16 +64,17 @@ const prisma = basePrisma.$extends({
         const mutations = ['create', 'update', 'delete', 'upsert', 'createMany', 'updateMany', 'deleteMany'];
         if (mutations.includes(operation) && model !== 'SystemAuditLog') {
           try {
-             // Intento de extraer el userId si viene en los datos
-             let extractedUserId: number | null = null;
+             const auditCtx = getAuditContext();
+             let extractedUserId: number | null = auditCtx?.userId ?? null;
+             let extractedUserStr: string | null = auditCtx?.username || auditCtx?.name || null;
+
              const dataObj: any = (args as any)?.data || {};
-             if (dataObj && typeof dataObj === 'object') {
+             if (!extractedUserId && dataObj && typeof dataObj === 'object') {
                if (dataObj.userId) extractedUserId = parseInt(dataObj.userId);
                else if (dataObj.creatorId) extractedUserId = parseInt(dataObj.creatorId);
-               else if (dataObj.operatorId) extractedUserId = parseInt(dataObj.operatorId);
              }
 
-             // Para upserts/updates, extraer del where si es posible y no se encontró en data
+             // Para updates sobre User, extraer del where si es posible
              if (!extractedUserId && operation === 'update' && (args as any)?.where) {
                const w: any = (args as any).where;
                if (model === 'User' && w.id) extractedUserId = parseInt(w.id);
@@ -83,7 +85,8 @@ const prisma = basePrisma.$extends({
                  action: operation.toUpperCase(),
                  entity: model || 'Unknown',
                  details: JSON.stringify(sanitizeAuditDetails(args)),
-                 userId: extractedUserId
+                 userId: extractedUserId,
+                 userStr: extractedUserStr
                }
              });
           } catch(e) {

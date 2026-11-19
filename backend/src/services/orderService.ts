@@ -1436,11 +1436,11 @@ export const getDashboardStats = async (machineId?: number) => {
     allProcesses,
     recentOrders
   ] = await Promise.all([
-    prisma.productionOrder.count({ where: { ...whereOrder, status: 'Órdenes por realizar' } }),
+    prisma.productionOrder.count({ where: { ...whereOrder, status: { not: 'Finalizadas' } } }),
     prisma.productionOrder.count({ where: { ...whereOrder, status: 'Finalizadas' } }),
-    prisma.productionOrder.count({ where: { ...whereOrder, status: 'En proceso' } }),
+    prisma.productionOrder.count({ where: { ...whereOrder, status: 'Pendiente de Control' } }),
     prisma.stockMovement.count({ where: { exported: false } }),
-    prisma.currentStock.findMany(),
+    prisma.currentStock.findMany({ include: { product: true, supply: true } }),
     prisma.productionProcess.findMany({
       where: whereProcess,
       include: {
@@ -1458,8 +1458,12 @@ export const getDashboardStats = async (machineId?: number) => {
     })
   ]);
 
-  const availableStock = stockItems.reduce((acc, item) => acc + item.stockActual, 0);
-  const lowStockAlerts = stockItems.filter(item => item.stockActual < (item.minStock || 100)).length;
+  const productStockItems = stockItems.filter(item => Boolean(item.productId));
+  const supplyStockItems = stockItems.filter(item => Boolean(item.supplyId));
+  const availableStockMeters = productStockItems.reduce((acc, item) => acc + (item.stockActual || 0), 0);
+  const availableStockKg = supplyStockItems.reduce((acc, item) => acc + (item.stockActual || 0), 0);
+  const availableStock = availableStockKg;
+  const lowStockAlerts = stockItems.filter(item => item.stockActual < (item.minStock ?? 100)).length;
 
   let totalProcessedMeters = 0;
   let totalScrapKg = 0;
@@ -1485,6 +1489,8 @@ export const getDashboardStats = async (machineId?: number) => {
       pendingControl,
       pendingExport,
       availableStock,
+      availableStockKg,
+      availableStockMeters,
       lowStockAlerts,
       totalProcessedMeters,
       totalScrapKg
@@ -1529,6 +1535,15 @@ export const getCostStats = async () => {
       return acc + (subtotalArs || 0);
     }, 0);
 
+    let differencePercent: number | null = null;
+    if (plannedKg > 0) {
+      differencePercent = ((realKg - plannedKg) / plannedKg) * 100;
+    } else if (realKg === 0) {
+      differencePercent = 0;
+    } else {
+      differencePercent = null;
+    }
+
     return {
       orderNumber: o.orderNumber,
       status: o.status,
@@ -1538,7 +1553,7 @@ export const getCostStats = async () => {
       totalCostUsd,
       totalCostArs,
       difference: realKg - plannedKg,
-      differencePercent: plannedKg > 0 ? ((realKg - plannedKg) / plannedKg) * 100 : 0
+      differencePercent
     };
   });
 
@@ -2119,7 +2134,9 @@ const cleanPalmField = (value: any) => String(value ?? '').replace(/,/g, ' ').re
 
 const formatPalmDate = (dateValue?: Date | string | null) => {
   const date = dateValue ? new Date(dateValue) : new Date();
-  return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${date.getFullYear()}`;
 };
 
 const parsePalmQty = (value: any) => {

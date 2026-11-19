@@ -25,7 +25,7 @@ export const CostDashboard: React.FC = () => {
   const totalPlanned = stats.reduce((acc, curr) => acc + curr.plannedKg, 0);
   const totalReal = stats.reduce((acc, curr) => acc + curr.realKg, 0);
   const totalDiff = totalReal - totalPlanned;
-  const globalDiffPercent = totalPlanned > 0 ? (totalDiff / totalPlanned) * 100 : 0;
+  const globalDiffPercent: number | null = totalPlanned > 0 ? (totalDiff / totalPlanned) * 100 : (totalReal === 0 ? 0 : null);
   const totalCostArs = stats.reduce((acc, curr) => acc + (curr.totalCostArs || 0), 0);
   const totalCostUsd = stats.reduce((acc, curr) => acc + (curr.totalCostUsd || 0), 0);
 
@@ -60,7 +60,7 @@ export const CostDashboard: React.FC = () => {
           <h3 style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.9rem', marginBottom: '0.5rem' }}>Desviación Global</h3>
           <p style={{ fontSize: '2rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem', color: totalDiff > 0 ? '#ef4444' : '#10b981' }}>
             {totalDiff > 0 ? <TrendingUp size={24} /> : <TrendingDown size={24} />}
-            {globalDiffPercent.toFixed(2)}%
+            {globalDiffPercent !== null ? `${globalDiffPercent.toFixed(2)}%` : 'Sin plan'}
           </p>
           <span style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)' }}>({Math.abs(totalDiff).toFixed(2)} kg {totalDiff > 0 ? 'de más' : 'ahorrados'})</span>
         </div>
@@ -97,14 +97,25 @@ export const CostDashboard: React.FC = () => {
                   <td style={{ padding: '1rem' }}>{stat.realKg.toFixed(2)} kg</td>
                   <td style={{ padding: '1rem', fontWeight: 700, color: '#10b981' }}>{formatCurrency(stat.totalCostArs || 0, 'ARS')}</td>
                   <td style={{ padding: '1rem' }}>
-                    <span style={{ 
-                      padding: '0.25rem 0.5rem', 
-                      borderRadius: '4px',
-                      backgroundColor: stat.differencePercent > 10 ? 'rgba(239, 68, 68, 0.2)' : stat.differencePercent < -10 ? 'rgba(16, 185, 129, 0.2)' : 'transparent',
-                      color: stat.differencePercent > 10 ? '#ef4444' : stat.differencePercent < -10 ? '#10b981' : '#fff'
-                    }}>
-                      {stat.difference > 0 ? '+' : ''}{stat.differencePercent.toFixed(1)}%
-                    </span>
+                    {stat.differencePercent === null ? (
+                      <span style={{
+                        padding: '0.25rem 0.5rem',
+                        borderRadius: '4px',
+                        backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                        color: '#ef4444'
+                      }}>
+                        Sin plan
+                      </span>
+                    ) : (
+                      <span style={{ 
+                        padding: '0.25rem 0.5rem', 
+                        borderRadius: '4px',
+                        backgroundColor: stat.differencePercent > 10 ? 'rgba(239, 68, 68, 0.2)' : stat.differencePercent < -10 ? 'rgba(16, 185, 129, 0.2)' : 'transparent',
+                        color: stat.differencePercent > 10 ? '#ef4444' : stat.differencePercent < -10 ? '#10b981' : '#fff'
+                      }}>
+                        {stat.difference > 0 ? '+' : ''}{stat.differencePercent.toFixed(1)}%
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

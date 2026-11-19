@@ -41,10 +41,11 @@ export const OrderConsumptions = forwardRef<ConsumptionsRef, ConsumptionsProps>(
     api.get('/supplies').then(res => setSupplies(res.data)).catch(console.error);
   }, []);
 
-  const fetchExchangeRate = async () => {
+  const fetchExchangeRate = async (forceSync = false) => {
     setExchangeRateLoading(true);
     try {
-      const res = await api.get('/exchange-rate/usd-official');
+      const url = forceSync ? '/exchange-rate/usd-official?sync=true' : '/exchange-rate/usd-official';
+      const res = await api.get(url);
       if (res.data?.rate) {
         setExchangeRate(String(res.data.rate));
         setExchangeRateSource(res.data.source || '');
@@ -52,6 +53,24 @@ export const OrderConsumptions = forwardRef<ConsumptionsRef, ConsumptionsProps>(
       }
     } catch (error) {
       console.error('Error fetching exchange rate', error);
+    } finally {
+      setExchangeRateLoading(false);
+    }
+  };
+
+  const handleSaveManualExchangeRate = async () => {
+    if (!exchangeRate || !canEditExchangeRate) return;
+    try {
+      setExchangeRateLoading(true);
+      const res = await api.put('/exchange-rate/usd-official', { rate: exchangeRate });
+      if (res.data?.rate) {
+        setExchangeRate(String(res.data.rate));
+        setExchangeRateSource(res.data.source || 'MANUAL');
+        setExchangeRateDate(res.data.date || '');
+        alert('Cotización manual de USD guardada exitosamente.');
+      }
+    } catch (error: any) {
+      alert(error?.response?.data?.error || 'Error al guardar la cotización');
     } finally {
       setExchangeRateLoading(false);
     }
@@ -339,15 +358,28 @@ export const OrderConsumptions = forwardRef<ConsumptionsRef, ConsumptionsProps>(
             <br />
             Administracion puede corregir la cotizacion antes de guardar si hace falta.
           </div>
-          <button
-            type="button"
-            onClick={fetchExchangeRate}
-            disabled={exchangeRateLoading}
-            className="btn"
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', whiteSpace: 'nowrap' }}
-          >
-            <RefreshCw size={16} /> {exchangeRateLoading ? 'Actualizando...' : 'Actualizar BCRA'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            {canEditExchangeRate && (
+              <button
+                type="button"
+                onClick={handleSaveManualExchangeRate}
+                disabled={exchangeRateLoading}
+                className="btn btn-primary"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', whiteSpace: 'nowrap' }}
+              >
+                <Save size={16} /> Fijar Manual
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => fetchExchangeRate(true)}
+              disabled={exchangeRateLoading}
+              className="btn"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', whiteSpace: 'nowrap' }}
+            >
+              <RefreshCw size={16} /> {exchangeRateLoading ? 'Actualizando...' : 'Actualizar BCRA'}
+            </button>
+          </div>
         </div>
       )}
 

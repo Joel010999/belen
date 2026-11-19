@@ -306,10 +306,21 @@ export const OrderForm: React.FC = () => {
   };
 
   const removeProductRow = (index: number) => {
-    setFormData((prev) => ({
-      ...prev,
-      products: prev.products.filter((_, currentIndex) => currentIndex !== index)
-    }));
+    setFormData((prev) => {
+      const remainingProducts = prev.products.filter((_, currentIndex) => currentIndex !== index);
+      const totalMeters = remainingProducts.reduce((acc, p) => {
+        const num = parseFloat(p.plannedQty?.replace(/[^0-9.]/g, '') || '') || 0;
+        return acc + num;
+      }, 0);
+      return {
+        ...prev,
+        products: remainingProducts,
+        technicalSpec: {
+          ...prev.technicalSpec,
+          meters: totalMeters > 0 ? totalMeters.toString() : ''
+        }
+      };
+    });
   };
 
   const handleColorChange = (index: number, field: string, value: string) => {

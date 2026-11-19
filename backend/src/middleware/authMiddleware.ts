@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifySessionToken, TokenPayload } from '../utils/tokenUtils';
+import { runWithAuditContext } from '../lib/auditContext';
 
 export interface AuthenticatedRequest extends Request {
   user?: TokenPayload;
@@ -38,7 +39,15 @@ export function authenticateToken(req: AuthenticatedRequest, res: Response, next
     delete req.headers['x-machine-id'];
   }
 
-  next();
+  runWithAuditContext(
+    {
+      userId: payload.userId,
+      username: payload.username,
+      name: payload.username,
+      role: payload.role
+    },
+    () => next()
+  );
 }
 
 /**
