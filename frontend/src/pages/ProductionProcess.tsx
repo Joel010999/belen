@@ -157,7 +157,8 @@ const createInitialMaterialLot = () => ({
   initialMeters: '',
   addedMeters: '',
   finalMeters: '',
-  observations: ''
+  observations: '',
+  leftoverKg: ''
 });
 
 const createInitialOutputBobbin = (index = 1) => ({
@@ -565,14 +566,20 @@ export const ProductionProcess: React.FC = () => {
     if (activeStage === 'IMPRESION' || activeStage === 'LAMINACION' || activeStage === 'REFILADO') {
       setMaterialLots(
         stageProcess?.materialLots?.length
-          ? stageProcess.materialLots.map((lot: any) => ({
-              lotNumber: lot.lotNumber || '',
-              kg: lot.kg?.toString?.() ?? '',
-              initialMeters: lot.initialMeters?.toString?.() ?? '',
-              addedMeters: lot.addedMeters?.toString?.() ?? '',
-              finalMeters: lot.finalMeters?.toString?.() ?? '',
-              observations: lot.observations || ''
-            }))
+          ? stageProcess.materialLots.map((lot: any) => {
+              const obs = lot.observations || '';
+              const match = obs.match(/Sobrante:\s*([\d.]+)\s*kg/i);
+              const extractedLeftover = match ? match[1] : '';
+              return {
+                lotNumber: lot.lotNumber || '',
+                kg: lot.kg?.toString?.() ?? '',
+                initialMeters: lot.initialMeters?.toString?.() ?? '',
+                addedMeters: lot.addedMeters?.toString?.() ?? '',
+                finalMeters: lot.finalMeters?.toString?.() ?? '',
+                observations: obs,
+                leftoverKg: lot.leftoverKg?.toString?.() || extractedLeftover
+              };
+            })
           : [createInitialMaterialLot()]
       );
     }
@@ -651,7 +658,7 @@ export const ProductionProcess: React.FC = () => {
   const updateOutputBobbin = (index: number, field: string, value: string) => {
     setRefiladoOutputBobbins((prev) => prev.map((b, i) => i === index ? { ...b, [field]: value } : b));
   };
-  const addOutputBobbin = () => setRefiladoOutputBobbins((prev) => [...prev, { ...createInitialOutputBobbin(prev.length + 1), productName: defaultProductName }]);
+  const addOutputBobbin = () => setRefiladoOutputBobbins((prev) => [{ ...createInitialOutputBobbin(prev.length + 1), productName: defaultProductName }, ...prev]);
   const removeOutputBobbin = (index: number) => setRefiladoOutputBobbins((prev) => prev.length === 1 ? [createInitialOutputBobbin()] : prev.filter((_, i) => i !== index));
 
   const updateScrapEntry = (index: number, field: string, value: string) => {
@@ -663,7 +670,7 @@ export const ProductionProcess: React.FC = () => {
   const updateConfeccionOutput = (index: number, field: string, value: string) => {
     setConfeccionOutputs((prev) => prev.map((out, i) => i === index ? { ...out, [field]: value } : out));
   };
-  const addConfeccionOutput = () => setConfeccionOutputs((prev) => [...prev, { ...createInitialConfeccionOutput(), productName: defaultProductName }]);
+  const addConfeccionOutput = () => setConfeccionOutputs((prev) => [{ ...createInitialConfeccionOutput(), productName: defaultProductName }, ...prev]);
   const removeConfeccionOutput = (index: number) => setConfeccionOutputs((prev) => prev.length === 1 ? [createInitialConfeccionOutput()] : prev.filter((_, i) => i !== index));
 
   // Calculations
@@ -844,12 +851,13 @@ export const ProductionProcess: React.FC = () => {
           .map((lot) => ({
             lotNumber: lot.lotNumber.trim(),
             kg: parseFloat(lot.kg) || 0,
+            leftoverKg: parseFloat(lot.leftoverKg) || 0,
             initialMeters: parseFloat(lot.initialMeters) || 0,
             addedMeters: parseFloat(lot.addedMeters) || 0,
             finalMeters: parseFloat(lot.finalMeters) || 0,
             observations: lot.observations.trim() || undefined
           }))
-          .filter((lot) => lot.lotNumber || lot.kg > 0 || lot.initialMeters > 0 || lot.addedMeters > 0 || lot.finalMeters > 0);
+          .filter((lot) => lot.lotNumber || lot.kg > 0 || lot.leftoverKg > 0 || lot.initialMeters > 0 || lot.addedMeters > 0 || lot.finalMeters > 0);
       }
 
       if (activeStage === 'REFILADO') {
@@ -857,12 +865,13 @@ export const ProductionProcess: React.FC = () => {
           .map((lot) => ({
             lotNumber: lot.lotNumber.trim(),
             kg: parseFloat(lot.kg) || 0,
+            leftoverKg: parseFloat(lot.leftoverKg) || 0,
             initialMeters: parseFloat(lot.initialMeters) || 0,
             addedMeters: parseFloat(lot.addedMeters) || 0,
             finalMeters: parseFloat(lot.finalMeters) || 0,
             observations: lot.observations.trim() || undefined
           }))
-          .filter((lot) => lot.lotNumber || lot.kg > 0 || lot.initialMeters > 0 || lot.addedMeters > 0 || lot.finalMeters > 0);
+          .filter((lot) => lot.lotNumber || lot.kg > 0 || lot.leftoverKg > 0 || lot.initialMeters > 0 || lot.addedMeters > 0 || lot.finalMeters > 0);
 
         payload.refiladoData = {
           exitSense: stageData.exitSense || undefined,
@@ -2317,7 +2326,7 @@ export const ProductionProcess: React.FC = () => {
                           <div>
                             <h4 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Lotes y Bobinas Utilizadas</h4>
                             <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '0.2rem' }}>
-                              Registro de número de lote, peso en kg y metros cargados en máquina.
+                              Registro de número de lote, peso cargado, kg sobrantes para retorno a stock y metros.
                             </p>
                           </div>
                           <button
@@ -2356,13 +2365,24 @@ export const ProductionProcess: React.FC = () => {
                                 />
                               </div>
                               <div>
-                                <label className="label">Kg</label>
+                                <label className="label">Kg Cargados</label>
                                 <input
                                   value={lot.kg}
                                   onChange={(e) => updateMaterialLot(index, 'kg', e.target.value)}
                                   type="number"
                                   className="input"
                                   placeholder="0"
+                                />
+                              </div>
+                              <div>
+                                <label className="label" style={{ color: 'var(--success)' }}>Kg Sobrantes (Retorno)</label>
+                                <input
+                                  value={lot.leftoverKg}
+                                  onChange={(e) => updateMaterialLot(index, 'leftoverKg', e.target.value)}
+                                  type="number"
+                                  className="input"
+                                  placeholder="0"
+                                  style={{ borderColor: parseFloat(lot.leftoverKg) > 0 ? 'var(--success)' : undefined }}
                                 />
                               </div>
                               <div>

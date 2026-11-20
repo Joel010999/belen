@@ -90,7 +90,62 @@ app.put('/api/clients/:id/technical-sheet', authenticateToken, requireRoles('ADM
 });
 app.get('/api/products', authenticateToken, requireRoles('ADMIN', 'MACHINE', 'VENDEDOR'), async (req, res) => res.json(await prisma.product.findMany({ include: { stock: true } })));
 app.get('/api/machines', authenticateToken, requireRoles('ADMIN', 'MACHINE', 'VENDEDOR'), async (req, res) => res.json(await prisma.machine.findMany()));
-app.get('/api/operators', authenticateToken, requireRoles('ADMIN', 'MACHINE', 'VENDEDOR'), async (req, res) => res.json(await prisma.operator.findMany()));
+app.get('/api/operators', authenticateToken, requireRoles('ADMIN', 'MACHINE', 'VENDEDOR', 'ENCARGADO_PLANTA'), async (req, res) => {
+  try {
+    const operators = await prisma.operator.findMany({
+      orderBy: [{ active: 'desc' }, { lastName: 'asc' }, { firstName: 'asc' }]
+    });
+    res.json(operators);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/operators', authenticateToken, requireRoles('ADMIN'), async (req, res) => {
+  try {
+    const { legajo, firstName, lastName, role, active } = req.body;
+    if (!firstName?.trim() || !lastName?.trim()) {
+      return res.status(400).json({ error: 'Nombre y apellido son requeridos' });
+    }
+    const cleanLegajo = legajo?.trim() || `OP-${Date.now().toString().slice(-4)}`;
+    const operator = await prisma.operator.create({
+      data: {
+        legajo: cleanLegajo,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        role: role?.trim() || 'PLANTA',
+        active: active !== undefined ? Boolean(active) : true
+      }
+    });
+    res.status(201).json(operator);
+  } catch (e: any) {
+    if (e.code === 'P2002') {
+      return res.status(400).json({ error: 'Ya existe un operario con ese legajo' });
+    }
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/operators/:id', authenticateToken, requireRoles('ADMIN'), async (req, res) => {
+  try {
+    const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+    const { legajo, firstName, lastName, role, active } = req.body;
+    const dataToUpdate: any = {};
+    if (legajo !== undefined) dataToUpdate.legajo = legajo.trim();
+    if (firstName !== undefined) dataToUpdate.firstName = firstName.trim();
+    if (lastName !== undefined) dataToUpdate.lastName = lastName.trim();
+    if (role !== undefined) dataToUpdate.role = role.trim();
+    if (active !== undefined) dataToUpdate.active = Boolean(active);
+
+    const operator = await prisma.operator.update({
+      where: { id },
+      data: dataToUpdate
+    });
+    res.json(operator);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
 app.get('/api/supplies', authenticateToken, requireRoles('ADMIN', 'MACHINE', 'VENDEDOR'), async (req, res) => res.json(await prisma.supply.findMany({ include: { stock: true } })));
 
 app.get('/api/exchange-rate/usd-official', authenticateToken, async (req, res) => {

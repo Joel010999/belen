@@ -23,6 +23,8 @@ export const OrderForm: React.FC = () => {
   const [clients, setClients] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [machines, setMachines] = useState<any[]>([]);
+  const [operatorsList, setOperatorsList] = useState<any[]>([]);
+  const [selectedOperatorIds, setSelectedOperatorIds] = useState<string[]>([]);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,19 +86,25 @@ export const OrderForm: React.FC = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [clientsRes, productsRes, machinesRes] = await Promise.all([
+        const [clientsRes, productsRes, machinesRes, operatorsRes] = await Promise.all([
           api.get('/clients'),
           api.get('/products'),
-          api.get('/machines')
+          api.get('/machines'),
+          api.get('/operators')
         ]);
 
         setClients(clientsRes.data);
         setProducts(productsRes.data);
         setMachines(machinesRes.data);
+        setOperatorsList(operatorsRes.data.filter((op: any) => op.active));
 
         if (isEditing) {
           const orderRes = await api.get(`/orders/${id}`);
           const order = orderRes.data;
+
+          if (order.operators && order.operators.length > 0) {
+            setSelectedOperatorIds(order.operators.map((o: any) => o.operatorId.toString()));
+          }
 
           setFormData({
             orderNumber: order.orderNumber,
@@ -410,10 +418,15 @@ export const OrderForm: React.FC = () => {
     }
 
     try {
+      const payload = {
+        ...formData,
+        operatorIds: selectedOperatorIds.length > 0 ? selectedOperatorIds : undefined
+      };
+
       if (isEditing) {
-        await api.put(`/orders/${id}`, formData);
+        await api.put(`/orders/${id}`, payload);
       } else {
-        await api.post('/orders', formData);
+        await api.post('/orders', payload);
       }
 
       setSuccess(true);
@@ -491,13 +504,57 @@ export const OrderForm: React.FC = () => {
           </div>
         </div>
         <div style={{ gridColumn: '1 / -1' }}>
-          <label className="label">Operador(es) / referencia de turno</label>
+          <label className="label">Operador(es) de Turno (Padrón)</label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.6rem', border: '1px solid var(--border)', borderRadius: '8px', backgroundColor: 'rgba(15, 23, 42, 0.4)' }}>
+            {operatorsList.map((op) => {
+              const isSelected = selectedOperatorIds.includes(op.id.toString());
+              const fullName = `${op.firstName} ${op.lastName}`;
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedOperatorIds((prev) => {
+                      const next = isSelected ? prev.filter((id) => id !== op.id.toString()) : [...prev, op.id.toString()];
+                      // Auto-update operatorsText if it was empty or constructed from operators
+                      const selectedOps = operatorsList.filter((o) => next.includes(o.id.toString()));
+                      if (selectedOps.length > 0) {
+                        const names = selectedOps.map((o) => `${o.firstName} ${o.lastName}`).join(', ');
+                        setFormData((f) => ({ ...f, operatorsText: names }));
+                      }
+                      return next;
+                    });
+                  }}
+                  style={{
+                    padding: '0.35rem 0.75rem',
+                    borderRadius: '6px',
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border)',
+                    backgroundColor: isSelected ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                    color: isSelected ? '#60a5fa' : 'var(--text-main)',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: isSelected ? '#60a5fa' : '#64748b' }}></span>
+                  {fullName} {op.role ? `(${op.role})` : ''}
+                </button>
+              );
+            })}
+            {operatorsList.length === 0 && (
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>No hay operarios activos registrados en el padrón.</span>
+            )}
+          </div>
+          <label className="label">Texto Libre / Referencia de Turno</label>
           <input
             name="operatorsText"
             value={formData.operatorsText}
             onChange={handleInputChange}
             className="input"
-            placeholder="Ej: Turno maniana - Juan Perez / Roberto Gomez"
+            placeholder="Ej: Turno mañana - Juan Pérez / Roberto Gómez"
             required
           />
         </div>

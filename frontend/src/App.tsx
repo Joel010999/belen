@@ -12,6 +12,7 @@ import { AuditLogs } from './pages/AuditLogs';
 import { CostDashboard } from './pages/CostDashboard';
 import { OrderHistory } from './pages/OrderHistory';
 import { ClientSheetsView } from './pages/ClientSheetsView';
+import { OperatorsAdmin } from './pages/OperatorsAdmin';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -111,6 +112,14 @@ const AppContent = () => {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']}>
                   <CostDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/operarios"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <OperatorsAdmin />
                 </ProtectedRoute>
               }
             />

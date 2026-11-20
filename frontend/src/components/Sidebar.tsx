@@ -8,7 +8,8 @@ import {
   X,
   History,
   FileText,
-  TrendingUp
+  TrendingUp,
+  Users
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -24,7 +25,8 @@ const menuItems = [
   { divider: true, roles: ['ADMIN'] },
   { icon: FileUp, label: 'Importación / Exportación', path: '/transferencia', roles: ['ADMIN'] },
   { icon: ShieldCheck, label: 'Auditoría del Sistema', path: '/auditoria', roles: ['ADMIN'] },
-  { icon: TrendingUp, label: 'Rentabilidad y Costos', path: '/costos', roles: ['ADMIN'] }
+  { icon: TrendingUp, label: 'Rentabilidad y Costos', path: '/costos', roles: ['ADMIN'] },
+  { icon: Users, label: 'Operarios de Planta', path: '/operarios', roles: ['ADMIN'] }
 ];
 
 interface SidebarProps {

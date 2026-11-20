@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { SummaryCard } from '../components/SummaryCard';
-import { ClipboardList, AlertCircle, FileCheck, FileOutput, Package, TrendingDown, Layers, Droplets, Scissors, PackageCheck } from 'lucide-react';
+import { ClipboardList, AlertCircle, FileCheck, FileOutput, Package, TrendingDown, TrendingUp, Layers, Droplets, Scissors, PackageCheck } from 'lucide-react';
 import { getOperationalStatusLabel, getOrderOperationalStatus, getStageLabel } from '../utils/orderStage';
 
 export const Dashboard: React.FC = () => {
@@ -16,6 +16,7 @@ export const Dashboard: React.FC = () => {
     lowStockAlerts: 0,
     totalProcessedMeters: 0,
     totalScrapKg: 0,
+    monthlyProducedKg: 0,
     printingOrders: 0,
     laminationOrders: 0,
     refiladoOrders: 0,
@@ -114,6 +115,7 @@ export const Dashboard: React.FC = () => {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
         <SummaryCard title="Metros Procesados" value={`${stats.totalProcessedMeters.toLocaleString()} m`} icon={FileOutput} color="var(--primary)" />
+        <SummaryCard title="Producción del Mes" value={`${(stats.monthlyProducedKg || 0).toLocaleString()} kg`} icon={TrendingUp} color="var(--success)" trend="Bobinas refiladas" />
         <SummaryCard title="Chatarra / Scrap" value={`${stats.totalScrapKg.toLocaleString()} kg`} icon={TrendingDown} color="var(--warning)" trend="Material perdido" />
       </div>
 

@@ -959,42 +959,90 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
     if (processData.materialLots && Array.isArray(processData.materialLots)) {
       await tx.materialLot.deleteMany({ where: { processId: process.id } });
 
+      // Clean previous stock movements for this process to ensure idempotency and prevent duplicate accumulation on edit
+      await tx.stockMovement.deleteMany({
+        where: {
+          orderId: order.id,
+          observations: { contains: `en etapa ${type}` }
+        }
+      });
+
       for (const lot of processData.materialLots) {
         const initial = parseFloat(lot.initialMeters) || 0;
         const added = parseFloat(lot.addedMeters) || 0;
         const final = parseFloat(lot.finalMeters) || 0;
         const totalUsed = initial + added - final;
+        const initialKg = parseFloat(lot.kg) || 0;
+        const leftoverKg = Math.max(0, parseFloat(lot.leftoverKg) || 0);
 
-        if (totalUsed <= 0 && !(lot.lotNumber || '').trim()) continue;
+        if (initialKg > 0 && leftoverKg > initialKg) {
+          const err: any = new Error(`El sobrante (${leftoverKg} kg) no puede ser mayor a la cantidad ingresada (${initialKg} kg) para el lote ${lot.lotNumber || 'S/N'}`);
+          err.statusCode = 400;
+          throw err;
+        }
+
+        if (totalUsed <= 0 && !(lot.lotNumber || '').trim() && initialKg <= 0 && leftoverKg <= 0) continue;
+
+        let finalObservations = lot.observations || '';
+        if (leftoverKg > 0) {
+          if (!finalObservations.includes('Sobrante:')) {
+            finalObservations = finalObservations
+              ? `${finalObservations} | Sobrante: ${leftoverKg} kg`
+              : `Sobrante: ${leftoverKg} kg`;
+          }
+        }
 
         await tx.materialLot.create({
           data: {
             processId: process.id,
             lotNumber: lot.lotNumber,
-            kg: parseFloat(lot.kg) || 0,
+            kg: initialKg,
             initialMeters: initial,
             addedMeters: added,
             finalMeters: final,
             totalUsedMeters: totalUsed > 0 ? totalUsed : 0,
-            observations: lot.observations
+            observations: finalObservations || null
           }
         });
 
-        // Discount from stock if material is identifiable
-        // Since we don't have a direct supplyId for the lot yet,
-        // we record a movement linked to the order's product or material.
-        await tx.stockMovement.create({
-          data: {
-            type: 'EGRESO',
-            itemType: 'MATERIAL',
-            productId: order.productId,
-            qty: totalUsed > 0 ? totalUsed : 0,
-            unit: 'KG',
-            sign: -1,
-            orderId: order.id,
-            observations: `Consumo real en kg del lote ${lot.lotNumber} en etapa ${type}`
-          }
-        });
+        // Record material usage movement
+        const usedKg = (initialKg > 0 && leftoverKg > 0)
+          ? Math.max(0, initialKg - leftoverKg)
+          : (totalUsed > 0 ? totalUsed : initialKg);
+
+        if (usedKg > 0) {
+          await tx.stockMovement.create({
+            data: {
+              type: 'EGRESO',
+              itemType: 'MATERIAL',
+              productId: order.productId,
+              qty: usedKg,
+              unit: 'KG',
+              sign: -1,
+              orderId: order.id,
+              observations: `Consumo real en kg del lote ${lot.lotNumber} en etapa ${type}`
+            }
+          });
+        }
+
+        // Record leftover return movement to stock if leftoverKg > 0
+        if (leftoverKg > 0) {
+          await tx.stockMovement.create({
+            data: {
+              type: 'Devolucion Produccion',
+              source: `Orden #${order.orderNumber}`,
+              itemType: 'MATERIAL',
+              productId: order.productId,
+              qty: leftoverKg,
+              unit: 'KG',
+              sign: 1,
+              orderId: order.id,
+              observations: `Sobrante devuelto a stock del lote ${lot.lotNumber || 'S/N'} en etapa ${type}: ${leftoverKg} kg`,
+              pendingExport: true,
+              exported: false
+            }
+          });
+        }
       }
     }
 
@@ -1482,6 +1530,24 @@ export const getDashboardStats = async (machineId?: number) => {
     }
   });
 
+  // Calculate monthly produced kg using Argentina timezone (America/Argentina/Buenos_Aires)
+  // Considers finished/operational output bobbins produced in current calendar month
+  const now = new Date();
+  const startOfMonthUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1, 3, 0, 0)); // 00:00 ART
+  const endOfMonthUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 1, 2, 59, 59, 999));
+
+  let monthlyProducedKg = 0;
+  allProcesses.forEach(p => {
+    if (p.refiladoData?.outputBobbins && p.refiladoData.outputBobbins.length > 0) {
+      p.refiladoData.outputBobbins.forEach((bobbin: any) => {
+        const bobbinDate = bobbin.createdAt ? new Date(bobbin.createdAt) : (p.endTime ? new Date(p.endTime) : (p.startTime ? new Date(p.startTime) : null));
+        if (bobbinDate && bobbinDate >= startOfMonthUtc && bobbinDate <= endOfMonthUtc) {
+          monthlyProducedKg += Number(bobbin.kg || 0);
+        }
+      });
+    }
+  });
+
   return {
     stats: {
       openOrders,
@@ -1493,7 +1559,8 @@ export const getDashboardStats = async (machineId?: number) => {
       availableStockMeters,
       lowStockAlerts,
       totalProcessedMeters,
-      totalScrapKg
+      totalScrapKg,
+      monthlyProducedKg: Math.round(monthlyProducedKg * 10) / 10
     },
     recentOrders
   };
@@ -2256,7 +2323,7 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
 
   const {
     orderNumber, clientId, productId, plannedQty, unit, products,
-    deliveryDate, machineIds, operatorsText, technicalSpec, colorOrders,
+    deliveryDate, machineIds, operatorIds, operatorsText, technicalSpec, colorOrders,
     classification, workType, hasSample, estimatedBagQty,
     specifications, observations
   } = orderData;
@@ -2504,6 +2571,21 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
               type: machine.type,
               status: 'Planificada',
               machineId: machine.id
+            }
+          });
+        }
+      }
+    }
+
+    if (operatorIds !== undefined && Array.isArray(operatorIds)) {
+      await tx.orderOperator.deleteMany({ where: { orderId: id } });
+      for (const opId of operatorIds) {
+        const parsedOpId = parseInt(opId);
+        if (!isNaN(parsedOpId) && parsedOpId > 0) {
+          await tx.orderOperator.create({
+            data: {
+              orderId: id,
+              operatorId: parsedOpId
             }
           });
         }
