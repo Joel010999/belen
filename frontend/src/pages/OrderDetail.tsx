@@ -17,10 +17,14 @@ import {
   Plus,
   Trash2,
   RotateCcw,
-  History
+  History,
+  Droplet,
+  Scale,
+  Sliders
 } from 'lucide-react';
 import { FormSection } from '../components/FormSection';
 import { ReopenOrderModal } from '../components/ReopenOrderModal';
+import { ReopenStageModal } from '../components/ReopenStageModal';
 import {
   formatDateAR,
   formatDateOnlyAR,
@@ -155,6 +159,9 @@ export const OrderDetail: React.FC = () => {
   const [reopeningOrder, setReopeningOrder] = useState(false);
   const [reopenError, setReopenError] = useState<string | null>(null);
   const [reopenSuccess, setReopenSuccess] = useState<string | null>(null);
+  const [reopenStageTarget, setReopenStageTarget] = useState<{ value: string; label: string } | null>(null);
+  const [reopeningStage, setReopeningStage] = useState(false);
+  const [reopenStageError, setReopenStageError] = useState<string | null>(null);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -313,6 +320,24 @@ export const OrderDetail: React.FC = () => {
       setReopenError(e.response?.data?.error || 'No se pudo reabrir la orden');
     } finally {
       setReopeningOrder(false);
+    }
+  };
+
+  const handleConfirmReopenStage = async (reason: string) => {
+    if (!order?.id || !reopenStageTarget) return;
+    setReopeningStage(true);
+    setReopenStageError(null);
+    setReopenSuccess(null);
+    try {
+      await api.post(`/orders/${order.id}/stages/${reopenStageTarget.value}/reopen`, { reason });
+      const stageLabel = reopenStageTarget.label;
+      setReopenStageTarget(null);
+      await refreshOrder();
+      setReopenSuccess(`Etapa ${stageLabel} de la orden #${order.orderNumber} reabierta correctamente. Puede corregirla en Operación en Planta.`);
+    } catch (e: any) {
+      setReopenStageError(e.response?.data?.error || 'No se pudo reabrir la etapa');
+    } finally {
+      setReopeningStage(false);
     }
   };
 
@@ -635,6 +660,10 @@ export const OrderDetail: React.FC = () => {
                   stage={stage}
                   onOpenChecklist={() => openChecklistModal(stage.value)}
                   onOpenQuality={() => openQualityModal(stage.value)}
+                  onReopenStage={() => {
+                    setReopenStageError(null);
+                    setReopenStageTarget({ value: stage.value, label: stage.label });
+                  }}
                   onRefresh={refreshOrder}
                 />
               ))}
@@ -801,16 +830,44 @@ export const OrderDetail: React.FC = () => {
             </div>
           </FormSection>
 
-          {order.reopenHistory && order.reopenHistory.length > 0 && (
-            <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
+          {((order.reopenHistory && order.reopenHistory.length > 0) || (order.stageReopenHistory && order.stageReopenHistory.length > 0)) && (
+            <div className="card" data-testid="order-reopen-history-card" style={{ borderLeft: '4px solid #f59e0b' }}>
               <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <History size={18} color="#fbbf24" />
-                Historial de Reaperturas ({order.reopenHistory.length})
+                Historial de Reaperturas ({(order.reopenHistory?.length || 0) + (order.stageReopenHistory?.length || 0)})
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {order.reopenHistory.map((entry: any) => (
+                {(order.stageReopenHistory || []).map((entry: any) => (
                   <div
-                    key={entry.id}
+                    key={`stage-${entry.id}`}
+                    style={{
+                      padding: '0.85rem',
+                      backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                      border: '1px solid rgba(245, 158, 11, 0.28)',
+                      borderRadius: '8px',
+                      fontSize: '0.85rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.12rem 0.5rem', borderRadius: '999px', backgroundColor: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' }}>
+                          ETAPA: {entry.stageLabel || entry.stage}
+                        </span>
+                        <strong style={{ color: 'var(--text-main)' }}>{entry.adminName}</strong>
+                      </div>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{formatDateTimeAR(entry.date)}</span>
+                    </div>
+                    <p style={{ margin: '0 0 0.3rem 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      Etapa: <b>{entry.previousProcessStatus}</b> → <b style={{ color: '#86efac' }}>{entry.newProcessStatus}</b>
+                    </p>
+                    <p style={{ margin: 0, color: 'var(--text-main)' }}>
+                      Motivo: {entry.reason}
+                    </p>
+                  </div>
+                ))}
+                {(order.reopenHistory || []).map((entry: any) => (
+                  <div
+                    key={`order-${entry.id}`}
                     style={{
                       padding: '0.85rem',
                       backgroundColor: 'rgba(245, 158, 11, 0.08)',
@@ -820,7 +877,12 @@ export const OrderDetail: React.FC = () => {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
-                      <strong style={{ color: '#fbbf24' }}>{entry.adminName}</strong>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.12rem 0.5rem', borderRadius: '999px', backgroundColor: 'rgba(59, 130, 246, 0.2)', color: '#93c5fd' }}>
+                          ORDEN COMPLETA
+                        </span>
+                        <strong style={{ color: '#fbbf24' }}>{entry.adminName}</strong>
+                      </div>
                       <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{formatDateTimeAR(entry.date)}</span>
                     </div>
                     <p style={{ margin: '0 0 0.35rem 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -836,15 +898,14 @@ export const OrderDetail: React.FC = () => {
           )}
 
           {order.processes && order.processes.length > 0 && (
-            <div className="card">
+            <div className="card" data-testid="order-production-activity">
               <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Clipboard size={18} color="var(--primary)" />
                 Actividad de Producción
               </h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {order.processes
                   ?.filter((p: any) => {
-                    // Si existe un proceso operativo real (en_proceso, finalizado, o con scrap/tiempos) para esta etapa, ocultar el stub inicial "Planificada"
                     if (p.status === 'Planificada') {
                       const hasOperationalProcess = order.processes.some(
                         (other: any) => other.type === p.type && (other.status !== 'Planificada' || (other.timeLogs && other.timeLogs.length > 0) || (other.scrapKg && other.scrapKg > 0))
@@ -853,133 +914,182 @@ export const OrderDetail: React.FC = () => {
                     }
                     return true;
                   })
-                  .map((p: any) => (
-                  <div key={p.id} style={{ padding: '0.75rem', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: '8px', fontSize: '0.875rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        {p.type}
-                        <span style={{
-                          fontSize: '0.7rem',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: '4px',
-                          fontWeight: 600,
-                          backgroundColor: p.status === 'finalizado' ? 'rgba(34, 197, 94, 0.15)' : p.status === 'en_proceso' ? 'rgba(37, 99, 235, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                          color: p.status === 'finalizado' ? 'var(--success)' : p.status === 'en_proceso' ? 'var(--primary)' : 'var(--text-muted)'
-                        }}>
-                          {p.status === 'en_proceso' ? 'En Proceso' : p.status === 'finalizado' ? 'Finalizado' : 'Planificada'}
+                  .map((p: any) => {
+                    const lots = p.type !== 'CONFECCION' && Array.isArray(p.materialLots) ? p.materialLots : [];
+                    const outputBobbins = Array.isArray(p.refiladoData?.outputBobbins) ? p.refiladoData.outputBobbins : [];
+                    const inks = Array.isArray(p.inkUsages) ? p.inkUsages : [];
+                    const hasBobinas = lots.length > 0 || outputBobbins.length > 0;
+                    const hasInks = inks.length > 0;
+                    const hasRefiladoKg = p.refiladoData?.producedKg !== null && p.refiladoData?.producedKg !== undefined;
+                    const hasConfeccionKg = p.confeccionData?.producedKg !== null && p.confeccionData?.producedKg !== undefined;
+                    const hasProductionKg = hasRefiladoKg || hasConfeccionKg;
+                    const totalLotsKg = lots.reduce((acc: number, l: any) => acc + (Number(l.kg) || 0), 0);
+                    const totalOutputBobbinsKg = outputBobbins.reduce((acc: number, b: any) => acc + (Number(b.kg) || 0), 0);
+
+                    return (
+                    <div key={p.id} data-testid={`process-card-${p.type}`} style={{ padding: '0.9rem', backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: '10px', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontWeight: 700 }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          {p.type}
+                          <span style={{
+                            fontSize: '0.7rem',
+                            padding: '0.15rem 0.5rem',
+                            borderRadius: '4px',
+                            fontWeight: 700,
+                            backgroundColor: p.status === 'finalizado' ? 'rgba(34, 197, 94, 0.15)' : p.status === 'en_proceso' ? 'rgba(37, 99, 235, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+                            color: p.status === 'finalizado' ? 'var(--success)' : p.status === 'en_proceso' ? 'var(--primary)' : 'var(--text-muted)'
+                          }}>
+                            {p.status === 'en_proceso' ? 'En Proceso' : p.status === 'finalizado' ? 'Finalizado' : 'Planificada'}
+                          </span>
                         </span>
-                      </span>
-                      <span style={{ color: 'var(--primary)' }}>{p.scrapKg || 0} kg scrap</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          Maq: <b style={{ color: 'var(--text-main)' }}>{p.machine?.name || 'Sin asignar'}</b> • Op: <b style={{ color: 'var(--text-main)' }}>{p.operator ? `${p.operator.firstName} ${p.operator.lastName || ''}`.trim() : 'Sin asignar'}</b>
+                        </span>
+                      </div>
+
+                      {/* 1. SECCIÓN INDEPENDIENTE: BOBINAS */}
+                      {hasBobinas && (
+                        <div data-testid={`detail-bobinas-${p.type}`} style={{ padding: '0.65rem 0.75rem', borderRadius: '8px', backgroundColor: 'rgba(56, 189, 248, 0.06)', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.35rem' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 900, color: '#7dd3fc', display: 'flex', alignItems: 'center', gap: '0.35rem', letterSpacing: '0.03em' }}>
+                              <Layers size={13} /> BOBINAS
+                            </span>
+                            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                              {lots.length > 0 && `Material: ${lots.length} (${totalLotsKg.toFixed(2)} kg)`}
+                              {lots.length > 0 && outputBobbins.length > 0 && ' | '}
+                              {outputBobbins.length > 0 && `Salida CMM: ${outputBobbins.length} (${totalOutputBobbinsKg.toFixed(2)} kg)`}
+                            </span>
+                          </div>
+                          {lots.map((l: any) => (
+                            <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', gap: '0.75rem', padding: '0.15rem 0' }}>
+                              <span><strong>{l.lotNumber || 'S/N'}</strong>{l.observations ? ` (${l.observations})` : ''}</span>
+                              <span><strong>{Number(l.kg || 0).toFixed(2)} kg</strong>{l.totalUsedMeters ? ` • ${l.totalUsedMeters} m` : ''}</span>
+                            </div>
+                          ))}
+                          {outputBobbins.map((bobbin: any) => (
+                            <div key={bobbin.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', gap: '0.75rem', padding: '0.15rem 0' }}>
+                              <span>Salida: <strong>{bobbin.label}</strong> {bobbin.productName ? `- ${bobbin.productName}` : ''}</span>
+                              <span><strong>{Number(bobbin.kg || 0).toFixed(2)} kg</strong></span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* 2. SECCIÓN INDEPENDIENTE: TINTAS */}
+                      {hasInks && (
+                        <div data-testid={`detail-tintas-${p.type}`} style={{ padding: '0.65rem 0.75rem', borderRadius: '8px', backgroundColor: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.3)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 900, color: '#d8b4fe', display: 'flex', alignItems: 'center', gap: '0.35rem', letterSpacing: '0.03em' }}>
+                              <Droplet size={13} /> TINTAS ({inks.length})
+                            </span>
+                          </div>
+                          {inks.map((ink: any) => (
+                            <div key={ink.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', gap: '0.75rem', padding: '0.18rem 0', flexWrap: 'wrap' }}>
+                              <span>
+                                <strong style={{ color: '#e9d5ff' }}>{ink.brand}</strong> — {ink.inkType}
+                                {ink.lotNumber ? ` (Lote: ${ink.lotNumber})` : ''}
+                              </span>
+                              <span><strong>{ink.quantity} {ink.unit}</strong></span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* 3. SECCIÓN INDEPENDIENTE: KG DE PRODUCCIÓN */}
+                      {hasProductionKg && (
+                        <div data-testid={`detail-kg-produccion-${p.type}`} style={{ padding: '0.65rem 0.75rem', borderRadius: '8px', backgroundColor: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 900, color: '#6ee7b7', display: 'flex', alignItems: 'center', gap: '0.35rem', letterSpacing: '0.03em' }}>
+                              <Scale size={13} /> KG DE PRODUCCIÓN
+                            </span>
+                            {hasRefiladoKg && (
+                              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#a7f3d0' }}>
+                                Refiladora: {Number(p.refiladoData.producedKg).toLocaleString('es-AR', { maximumFractionDigits: 2 })} kg
+                              </span>
+                            )}
+                            {hasConfeccionKg && (
+                              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#a7f3d0' }}>
+                                Confección: {Number(p.confeccionData.producedKg).toLocaleString('es-AR', { maximumFractionDigits: 2 })} kg
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 4. SECCIÓN INDEPENDIENTE: MÉTRICAS */}
+                      <div data-testid={`detail-metricas-${p.type}`} style={{ padding: '0.65rem 0.75rem', borderRadius: '8px', backgroundColor: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.22)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 900, color: '#93c5fd', display: 'flex', alignItems: 'center', gap: '0.35rem', letterSpacing: '0.03em' }}>
+                            <Sliders size={13} /> MÉTRICAS
+                          </span>
+                          <span style={{ fontSize: '0.72rem', color: 'var(--danger)', fontWeight: 700 }}>
+                            Scrap: {p.scrapKg || 0} kg
+                          </span>
+                        </div>
+
+                        {p.metricEntries && p.metricEntries.length > 0 && (
+                          <div style={{ marginBottom: '0.35rem' }}>
+                            {p.metricEntries.map((entry: any) => (
+                              <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', gap: '1rem' }}>
+                                <span>{entry.description || 'Tramo'}</span>
+                                <span>{entry.meters || 0} m / {entry.scrapKg || 0} kg scrap</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {p.scrapEntries && p.scrapEntries.length > 0 && (
+                          <div style={{ marginTop: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                            <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--danger)', marginBottom: '0.2rem' }}>Desglose de Scrap:</p>
+                            {p.scrapEntries.map((entry: any) => (
+                              <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', gap: '1rem' }}>
+                                <span>{entry.description || 'Scrap'}</span>
+                                <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{entry.kg || 0} kg</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {p.refiladoData && (
+                          <div style={{ marginTop: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'grid', gap: '0.18rem', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            <span>Sentido salida: {p.refiladoData.exitSense || '-'} | Ancho espira: {p.refiladoData.anchoEspira ?? '-'}</span>
+                            <span>Diámetro bobina: {p.refiladoData.coilDiameter ?? '-'} | Metros: {p.refiladoData.processedMeters ?? '-'}</span>
+                            <span>Taca der-izq: {p.refiladoData.tacaDerIzq || '-'} | Ancho salida: {p.refiladoData.finalAnchoEspira ?? '-'}</span>
+                          </div>
+                        )}
+
+                        {p.confeccionData?.outputs && p.confeccionData.outputs.length > 0 && (
+                          <div style={{ marginTop: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                            {p.confeccionData.outputs.map((output: any) => (
+                              <div key={output.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', gap: '1rem' }}>
+                                <span>{output.productName}</span>
+                                <span><strong>{Number(output.bagQty || 0).toLocaleString('es-AR')} bolsas</strong></span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {p.timeLogs && p.timeLogs.length > 0 && (
+                          <div style={{ marginTop: '0.4rem', paddingTop: '0.4rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                            <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.2rem' }}>
+                              Horas trabajadas: {formatDuration(p.timeLogs.reduce((acc: number, log: any) => acc + getLogDurationMinutes(log), 0))}
+                            </p>
+                            {p.timeLogs.map((log: any) => (
+                              <div key={log.id} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.75rem', fontSize: '0.7rem', color: 'var(--text-muted)', padding: '0.15rem 0' }}>
+                                <span>
+                                  {log.operator ? `${log.operator.firstName} ${log.operator.lastName}` : 'Sin operario'} - {log.description || 'Sin descripcion'}
+                                </span>
+                                <span>
+                                  {formatLogDate(log.date)} {formatLogTime(log.startTime)}-{formatLogTime(log.endTime)} ({formatDuration(getLogDurationMinutes(log))})
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.25rem 0' }}>
-                      Maq: {p.machine?.name || 'Sin asignar'} - Op: {p.operator?.firstName || 'Sin asignar'}
-                    </p>
-
-                    {p.timeLogs && p.timeLogs.length > 0 && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>
-                          Horas trabajadas: {formatDuration(p.timeLogs.reduce((acc: number, log: any) => acc + getLogDurationMinutes(log), 0))}
-                        </p>
-                        {p.timeLogs.map((log: any) => (
-                          <div key={log.id} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.75rem', fontSize: '0.7rem', color: 'var(--text-muted)', padding: '0.2rem 0' }}>
-                            <span>
-                              {log.operator ? `${log.operator.firstName} ${log.operator.lastName}` : 'Sin operario'} - {log.description || 'Sin descripcion'}
-                            </span>
-                            <span>
-                              {formatLogDate(log.date)} {formatLogTime(log.startTime)}-{formatLogTime(log.endTime)} ({formatDuration(getLogDurationMinutes(log))})
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {p.scrapEntries && p.scrapEntries.length > 0 && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Scrap registrado:</p>
-                        {p.scrapEntries.map((entry: any) => (
-                          <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', gap: '1rem' }}>
-                            <span>{entry.description || 'Scrap'}</span>
-                            <span>{entry.kg} kg</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {p.type !== 'CONFECCION' && p.materialLots && p.materialLots.length > 0 && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Lotes de Material / Bobinas Madre:</p>
-                        {p.materialLots.map((l: any) => (
-                          <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem' }}>
-                            <span>Lote: {l.lotNumber || 'S/N'}</span>
-                            <span>{l.kg ? `${l.kg} kg inicial` : ''} {l.totalUsedMeters ? `/ ${l.totalUsedMeters} kg usados` : ''}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {p.metricEntries && p.metricEntries.length > 0 && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Produccion acumulada:</p>
-                        {p.metricEntries.map((entry: any) => (
-                          <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', gap: '1rem' }}>
-                            <span>{entry.description || 'Tramo'}</span>
-                            <span>{entry.meters || 0} m / {entry.scrapKg || 0} kg scrap{entry.coilCount ? ` / ${entry.coilCount} bobinas` : ''}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {p.scrapEntries && p.scrapEntries.length > 0 && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--danger)', marginBottom: '0.25rem' }}>Desglose de Scrap:</p>
-                        {p.scrapEntries.map((entry: any) => (
-                          <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', gap: '1rem' }}>
-                            <span>{entry.description || 'Scrap'}</span>
-                            <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{entry.kg || 0} kg</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {p.refiladoData && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'grid', gap: '0.2rem', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        <p style={{ fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Datos refiladora:</p>
-                        <span>Sentido salida cliente: {p.refiladoData.exitSense || '-'}</span>
-                        <span>Taca der/izq: {p.refiladoData.tacaRight || '-'} / {p.refiladoData.tacaLeft || '-'}</span>
-                        <span>De pie: {p.refiladoData.dePie ? 'Si' : 'No'} | De cabeza: {p.refiladoData.deCabeza ? 'Si' : 'No'}</span>
-                        <span>Ancho espira: {p.refiladoData.anchoEspira ?? '-'}</span>
-                        <span>Diametro bobina: {p.refiladoData.coilDiameter ?? '-'} | Metros: {p.refiladoData.processedMeters ?? '-'}</span>
-                        <span>Control salida: {p.refiladoData.controlName || '-'} | Taca der-izq: {p.refiladoData.tacaDerIzq || '-'}</span>
-                        <span>Ancho espira salida: {p.refiladoData.finalAnchoEspira ?? '-'} | Sentido salida final: {p.refiladoData.finalExitSense || '-'}</span>
-                        <span>Cantidad bobinas: {p.refiladoData.coilCount ?? '-'} | Nombre: {p.refiladoData.bobbinCountName || '-'}</span>
-                      </div>
-                    )}
-
-                    {p.refiladoData?.outputBobbins && p.refiladoData.outputBobbins.length > 0 && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Bobinas de salida:</p>
-                        {p.refiladoData.outputBobbins.map((bobbin: any) => (
-                          <div key={bobbin.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', gap: '1rem' }}>
-                            <span>{bobbin.label} - {bobbin.productName || 'Sin producto'}</span>
-                            <span>{bobbin.kg} kg</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {p.confeccionData?.outputs && p.confeccionData.outputs.length > 0 && (
-                      <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.25rem' }}>Confeccion:</p>
-                        {p.confeccionData.outputs.map((output: any) => (
-                          <div key={output.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', gap: '1rem' }}>
-                            <span>{output.productName}</span>
-                            <span>{Number(output.bagQty || 0).toLocaleString('es-AR')} bolsas</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                    );
+                  })}
               </div>
             </div>
           )}
@@ -1118,6 +1228,19 @@ export const OrderDetail: React.FC = () => {
         }}
         onConfirm={handleConfirmReopen}
       />
+
+      <ReopenStageModal
+        open={Boolean(reopenStageTarget)}
+        orderNumber={order.orderNumber}
+        stageLabel={reopenStageTarget?.label || ''}
+        loading={reopeningStage}
+        error={reopenStageError}
+        onCancel={() => {
+          setReopenStageTarget(null);
+          setReopenStageError(null);
+        }}
+        onConfirm={handleConfirmReopenStage}
+      />
     </div>
   );
 };
@@ -1146,16 +1269,28 @@ const StageCard = ({
   stage,
   onOpenChecklist,
   onOpenQuality,
+  onReopenStage,
   onRefresh
 }: {
   order: any,
   stage: { value: string; label: string; field: string };
   onOpenChecklist: () => void;
   onOpenQuality: () => void;
+  onReopenStage: () => void;
   onRefresh: () => Promise<void>;
 }) => {
   const { user } = useAuth();
   const approved = Boolean(order?.[stage.field]);
+  const latestOperational = (order?.processes || [])
+    .filter((p: any) => p.type === stage.value && p.status !== 'Planificada')
+    .sort((a: any, b: any) => (b.id || 0) - (a.id || 0))[0];
+  const isStageFinished = approved || latestOperational?.status === 'finalizado';
+  const canReopenStage = Boolean(
+    user?.role === 'ADMIN' &&
+    isStageFinished &&
+    order?.status !== 'Finalizadas' &&
+    order?.status !== 'Entregadas'
+  );
   const checklistSaved = order?.checklists?.some((item: any) => item.stage === stage.value);
   
   // Extract quality status for this stage
@@ -1223,6 +1358,25 @@ const StageCard = ({
               <span>{qualityRecord ? 'Editar calidad' : 'Cargar calidad'}</span>
             </span>
           </button>
+          {canReopenStage && (
+            <button
+              type="button"
+              data-testid={`detail-reopen-stage-${stage.value}`}
+              className="btn"
+              onClick={onReopenStage}
+              style={{
+                border: '1px solid rgba(245, 158, 11, 0.5)',
+                color: '#fbbf24',
+                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                fontWeight: 700
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <RotateCcw size={15} />
+                <span>Reabrir etapa</span>
+              </span>
+            </button>
+          )}
         </div>
       )}
     </div>

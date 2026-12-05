@@ -178,7 +178,7 @@ export const OrderHistory: React.FC = () => {
           </div>
           <select className="input" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
             <option value="ALL">Todos los estados</option>
-            <option value="Ã“rdenes por realizar">Ordenes por realizar</option>
+            <option value="Órdenes por realizar">Órdenes por realizar</option>
             <option value="En proceso">En proceso</option>
             <option value="Finalizadas">Finalizadas</option>
             <option value="Entregadas">Entregadas</option>
@@ -233,6 +233,7 @@ export const OrderHistory: React.FC = () => {
                 <th>Fecha Cierre</th>
                 <th>Cliente</th>
                 <th>Producto</th>
+                <th>KG Prod. (Ref / Conf)</th>
                 <th>Kg Consumidos</th>
                 <th>Costo Insumos</th>
                 <th>Acciones</th>
@@ -241,6 +242,14 @@ export const OrderHistory: React.FC = () => {
             <tbody>
               {filteredOrders.map((order) => {
                 const totalKg = order.consumptions?.reduce((acc: number, c: any) => acc + (c.realQty || 0), 0) || 0;
+                const refProc = (order.processes || [])
+                  .filter((p: any) => p.type === 'REFILADO' && p.status !== 'Planificada')
+                  .sort((a: any, b: any) => (b.id || 0) - (a.id || 0))[0];
+                const confProc = (order.processes || [])
+                  .filter((p: any) => p.type === 'CONFECCION' && p.status !== 'Planificada')
+                  .sort((a: any, b: any) => (b.id || 0) - (a.id || 0))[0];
+                const refKg = refProc?.refiladoData?.producedKg;
+                const confKg = confProc?.confeccionData?.producedKg;
                 const totalCostArs = order.consumptions?.reduce((acc: number, c: any) => {
                   const unitPrice = c.unitPrice ?? c.supply?.price;
                   const subtotalUsd = c.calculatedCost ?? (unitPrice ? (c.realQty || 0) * unitPrice : 0);
@@ -263,6 +272,16 @@ export const OrderHistory: React.FC = () => {
                       {order.client?.name}
                     </td>
                     <td data-label="Producto">{order.product?.name}</td>
+                    <td data-label="KG Prod. (Ref / Conf)" style={{ fontSize: '0.82rem' }}>
+                      {refKg == null && confKg == null ? (
+                        <span style={{ color: 'var(--text-muted)' }}>-</span>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                          {refKg != null && <span>Ref: <strong style={{ color: '#6ee7b7' }}>{Number(refKg).toLocaleString('es-AR', { maximumFractionDigits: 2 })} kg</strong></span>}
+                          {confKg != null && <span>Conf: <strong style={{ color: '#6ee7b7' }}>{Number(confKg).toLocaleString('es-AR', { maximumFractionDigits: 2 })} kg</strong></span>}
+                        </div>
+                      )}
+                    </td>
                     <td data-label="Kg Consumidos">{totalKg.toFixed(2)} kg</td>
                     <td data-label="Costo Insumos" style={{ fontWeight: 700, color: 'var(--primary)' }}>{formatCurrency(totalCostArs)}</td>
                     <td data-label="Acciones">
@@ -302,7 +321,7 @@ export const OrderHistory: React.FC = () => {
               })}
               {filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan={7} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <td colSpan={8} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                     No se encontraron ordenes con estos filtros.
                   </td>
                 </tr>

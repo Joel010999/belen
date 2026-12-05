@@ -201,6 +201,7 @@ model ProductionProcess {
   confeccionData ProcessConfeccion?
   timeLogs       ProcessTimeLog[]
   scrapEntries   ProcessScrapEntry[]
+  inkUsages      ProcessInkUsage[]
   operator       Operator?            @relation(fields: [operatorId], references: [id])
   machine        Machine?             @relation(fields: [machineId], references: [id])
   order          ProductionOrder      @relation(fields: [orderId], references: [id])
@@ -213,6 +214,22 @@ model ProcessScrapEntry {
   description String?
   createdAt   DateTime          @default(now())
   process     ProductionProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+}
+
+model ProcessInkUsage {
+  id           Int               @id @default(autoincrement())
+  processId    Int
+  brand        String
+  inkType      String
+  quantity     Float
+  unit         String            @default("kg")
+  lotNumber    String?
+  observations String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  process      ProductionProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+
+  @@index([processId])
 }
 
 model ProcessMetricEntry {
@@ -304,6 +321,7 @@ model ProcessRefilado {
   finalAnchoEspira Float?
   finalExitSense   String?
   bobbinCountName  String?
+  producedKg       Float?
   process          ProductionProcess      @relation(fields: [processId], references: [id])
   outputBobbins    RefiladoOutputBobbin[]
 }
@@ -320,10 +338,11 @@ model RefiladoOutputBobbin {
 }
 
 model ProcessConfeccion {
-  id        Int                       @id @default(autoincrement())
-  processId Int                       @unique
-  process   ProductionProcess         @relation(fields: [processId], references: [id])
-  outputs   ProcessConfeccionOutput[]
+  id         Int                       @id @default(autoincrement())
+  processId  Int                       @unique
+  producedKg Float?
+  process    ProductionProcess         @relation(fields: [processId], references: [id])
+  outputs    ProcessConfeccionOutput[]
 }
 
 model ProcessConfeccionOutput {

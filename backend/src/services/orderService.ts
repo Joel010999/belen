@@ -165,6 +165,136 @@ const parseSafeFloat = (val: any) => {
   return isNaN(parsed) ? null : parsed;
 };
 
+const createHttpError = (message: string, status = 400) => {
+  const err: any = new Error(message);
+  err.status = status;
+  err.statusCode = status;
+  return err;
+};
+
+const parseStrictFloat = (
+  val: any,
+  fieldLabel: string,
+  options: { allowZero?: boolean; allowNull?: boolean } = {}
+): number | null => {
+  const { allowZero = true, allowNull = true } = options;
+
+  if (val === null || val === undefined || (typeof val === 'string' && val.trim() === '')) {
+    if (allowNull) return null;
+    throw createHttpError(`${fieldLabel} es obligatorio.`, 400);
+  }
+
+  let normalized: string;
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) {
+      throw createHttpError(`${fieldLabel} debe ser un número válido.`, 400);
+    }
+    normalized = String(val);
+  } else {
+    let str = String(val).trim();
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(str)) {
+      str = str.replace(/\./g, '').replace(',', '.');
+    } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(str)) {
+      str = str.replace(/,/g, '');
+    } else if (str.includes(',') && !str.includes('.')) {
+      str = str.replace(',', '.');
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(str)) {
+      throw createHttpError(`${fieldLabel} debe ser un número válido.`, 400);
+    }
+    normalized = str;
+  }
+
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed)) {
+    throw createHttpError(`${fieldLabel} debe ser un número válido.`, 400);
+  }
+  if (parsed < 0) {
+    throw createHttpError(`${fieldLabel} no puede ser un valor negativo.`, 400);
+  }
+  if (!allowZero && parsed === 0) {
+    throw createHttpError(`${fieldLabel} debe ser mayor a cero.`, 400);
+  }
+
+  return Math.round(parsed * 10000) / 10000;
+};
+
+const parseStrictInt = (
+  val: any,
+  fieldLabel: string,
+  options: { allowZero?: boolean; allowNull?: boolean } = {}
+): number | null => {
+  const { allowZero = true, allowNull = true } = options;
+  if (val === null || val === undefined || (typeof val === 'string' && val.trim() === '')) {
+    if (allowNull) return null;
+    throw createHttpError(`${fieldLabel} es obligatorio.`, 400);
+  }
+  const floatVal = parseStrictFloat(val, fieldLabel, { allowZero, allowNull });
+  if (floatVal === null) return null;
+  if (!Number.isInteger(floatVal)) {
+    throw createHttpError(`${fieldLabel} debe ser un número entero válido.`, 400);
+  }
+  return floatVal;
+};
+
+const stripLeftoverObservationTag = (obs?: string | null): string => {
+  if (!obs) return '';
+  return String(obs)
+    .replace(/\s*\|\s*Sobrante:\s*[\d.,]+\s*kg/gi, '')
+    .replace(/^Sobrante:\s*[\d.,]+\s*kg\s*(\|\s*)?/gi, '')
+    .trim();
+};
+
+const parseAndValidateInkUsages = (rawInks: any[] = []) => {
+  const normalized: Array<{
+    brand: string;
+    inkType: string;
+    quantity: number;
+    unit: string;
+    lotNumber: string | null;
+    observations: string | null;
+  }> = [];
+
+  for (let i = 0; i < rawInks.length; i++) {
+    const row = rawInks[i] || {};
+    const brand = String(row.brand ?? '').trim();
+    const inkType = String(row.inkType ?? row.type ?? row.name ?? '').trim();
+    const rawQty = row.quantity;
+    const hasQty = rawQty !== null && rawQty !== undefined && String(rawQty).trim() !== '';
+    const unit = String(row.unit ?? 'kg').trim() || 'kg';
+    const lotNumber = normalizeQtyText(row.lotNumber);
+    const observations = normalizeQtyText(row.observations);
+
+    if (!brand && !inkType && !hasQty && !lotNumber && !observations) {
+      continue;
+    }
+
+    if (!brand) {
+      throw createHttpError(`La marca de la tinta es obligatoria (tinta #${i + 1}).`, 400);
+    }
+    if (!inkType) {
+      throw createHttpError(`El tipo o identificación de la tinta es obligatorio (tinta #${i + 1}).`, 400);
+    }
+    const quantity = parseStrictFloat(rawQty, `Cantidad de tinta #${i + 1}`, {
+      allowZero: false,
+      allowNull: false
+    }) as number;
+
+    normalized.push({
+      brand,
+      inkType,
+      quantity,
+      unit,
+      lotNumber,
+      observations
+    });
+  }
+
+  return normalized;
+};
+
+const STAGE_SEQUENCE = ['IMPRESION', 'LAMINACION', 'REFILADO', 'CONFECCION'] as const;
+
 const parseDateOnlyToUTC = (val?: string | Date | null): Date => {
   if (!val) return new Date();
   if (val instanceof Date) return val;
@@ -282,12 +412,17 @@ const TRANSACTION_OPTIONS = {
 
 const parseProcessMetricEntries = (entries: any[] = []) =>
   entries
-    .map((entry: any) => ({
-      meters: parseSafeFloat(entry.meters) || 0,
-      scrapKg: parseSafeFloat(entry.scrapKg) || 0,
-      coilCount: parseSafeInt(entry.coilCount) || 0,
-      description: normalizeQtyText(entry.description)
-    }))
+    .map((entry: any, idx: number) => {
+      const meters = parseStrictFloat(entry.meters, `Metros del tramo #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
+      const scrapKg = parseStrictFloat(entry.scrapKg, `Scrap (kg) del tramo #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
+      const coilCount = parseStrictInt(entry.coilCount, `Cantidad de bobinas del tramo #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
+      return {
+        meters,
+        scrapKg,
+        coilCount,
+        description: normalizeQtyText(entry.description)
+      };
+    })
     .filter((entry) => entry.meters > 0 || entry.scrapKg > 0 || entry.coilCount > 0);
 
 const getProcessMetricTotals = (entries: any[] = []) => entries.reduce(
@@ -665,7 +800,17 @@ export const getAllOrders = async (machineId?: number, month?: string) => {
       colorOrders: { orderBy: { sequence: 'asc' } },
       consumptions: { include: { supply: true } },
       machine: true,
-      processes: true,
+      processes: {
+        include: {
+          printingData: true,
+          laminationData: true,
+          refiladoData: { include: { outputBobbins: true } },
+          confeccionData: { include: { outputs: true } },
+          materialLots: true,
+          metricEntries: true,
+          inkUsages: { orderBy: { id: 'asc' } }
+        }
+      },
       operators: {
         include: {
           operator: true
@@ -735,6 +880,11 @@ export const getOrderById = async (id: number, actor?: ActorContext) => {
           scrapEntries: {
             orderBy: {
               createdAt: 'asc'
+            }
+          },
+          inkUsages: {
+            orderBy: {
+              id: 'asc'
             }
           },
           timeLogs: {
@@ -809,9 +959,60 @@ export const getOrderById = async (id: number, actor?: ActorContext) => {
     console.warn('Could not load reopenHistory for order', id, err);
   }
 
+  let stageReopenHistory: Array<{
+    id: number;
+    date: Date;
+    processId: number | null;
+    stage: string;
+    stageLabel: string;
+    adminId: number | null;
+    adminName: string;
+    adminUsername: string | null;
+    reason: string;
+    previousProcessStatus: string;
+    newProcessStatus: string;
+  }> = [];
+
+  try {
+    const stageAuditLogs = await prisma.systemAuditLog.findMany({
+      where: {
+        action: 'REOPEN_STAGE',
+        entity: 'ProductionProcess',
+        details: { contains: `"orderId":${id},` }
+      },
+      orderBy: { date: 'desc' }
+    });
+
+    stageReopenHistory = stageAuditLogs.map((log: any) => {
+      let parsed: any = {};
+      try {
+        parsed = log.details ? JSON.parse(log.details) : {};
+      } catch {
+        parsed = {};
+      }
+      const stageCode = String(parsed.stage || '').toUpperCase();
+      return {
+        id: log.id,
+        date: log.date,
+        processId: parsed.processId ?? null,
+        stage: stageCode,
+        stageLabel: parsed.stageLabel || PROCESS_TYPE_LABELS[stageCode] || stageCode,
+        adminId: parsed.adminId ?? log.userId ?? null,
+        adminName: parsed.adminName || log.userStr || 'Administrador',
+        adminUsername: parsed.adminUsername || null,
+        reason: parsed.reason || '',
+        previousProcessStatus: parsed.previousProcessStatus || 'finalizado',
+        newProcessStatus: parsed.newProcessStatus || 'en_proceso'
+      };
+    });
+  } catch (err) {
+    console.warn('Could not load stageReopenHistory for order', id, err);
+  }
+
   return {
     ...enrichOrderOperationalState(order),
-    reopenHistory
+    reopenHistory,
+    stageReopenHistory
   };
 };
 
@@ -836,11 +1037,12 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
     ...(processData.laminationData || {}),
     ...(processData.refiladoData || {}),
     ...(processData.confeccionData || {}),
-    metricEntries: rawSpecific.metricEntries || processData.metricEntries,
-    materialLots: rawSpecific.materialLots || processData.materialLots,
-    scrapEntries: rawSpecific.scrapEntries || processData.scrapEntries,
-    outputBobbins: rawSpecific.outputBobbins || processData.refiladoData?.outputBobbins || processData.outputBobbins,
-    outputs: rawSpecific.outputs || processData.confeccionData?.outputs || processData.outputs
+    metricEntries: rawSpecific.metricEntries ?? processData.metricEntries,
+    materialLots: rawSpecific.materialLots ?? processData.materialLots,
+    scrapEntries: rawSpecific.scrapEntries ?? processData.scrapEntries,
+    inkUsages: rawSpecific.inkUsages ?? processData.inkUsages,
+    outputBobbins: rawSpecific.outputBobbins ?? processData.refiladoData?.outputBobbins ?? processData.outputBobbins,
+    outputs: rawSpecific.outputs ?? processData.confeccionData?.outputs ?? processData.outputs
   };
 
   const stage = String(type || '').toUpperCase();
@@ -853,7 +1055,7 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
 
     const order = await tx.productionOrder.findUnique({
       where: { id: parseInt(orderId) },
-      include: { products: true }
+      include: { products: true, processes: true }
     });
 
     if (!order) {
@@ -880,6 +1082,13 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
       }
     }
 
+    if (PROCESS_APPROVAL_FIELDS[stage] && isStageComplete(order, stage)) {
+      throw createHttpError(
+        `La etapa ${PROCESS_TYPE_LABELS[stage] || stage} ya se encuentra finalizada. Un administrador debe utilizar "Reabrir etapa" para modificar sus datos.`,
+        400
+      );
+    }
+
     const existingInProgress = await tx.productionProcess.findFirst({
       where: {
         orderId: parseInt(orderId),
@@ -900,8 +1109,8 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
     const hasScrapEntriesPayload = type === 'REFILADO' && Array.isArray(specificData?.scrapEntries);
     const scrapEntries = hasScrapEntriesPayload
       ? specificData.scrapEntries
-          .map((entry: any) => ({
-            kg: parseSafeFloat(entry.kg) || 0,
+          .map((entry: any, idx: number) => ({
+            kg: parseStrictFloat(entry.kg, `Scrap de refilado #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0,
             description: normalizeQtyText(entry.description)
           }))
           .filter((entry: any) => entry.kg > 0)
@@ -911,6 +1120,24 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
     const metricEntries = hasMetricEntriesPayload ? parseProcessMetricEntries(specificData.metricEntries) : [];
     const metricTotals = getProcessMetricTotals(metricEntries);
 
+    const hasInkUsagesPayload = Array.isArray(specificData?.inkUsages);
+    const parsedInkUsages = hasInkUsagesPayload ? parseAndValidateInkUsages(specificData.inkUsages) : [];
+
+    const explicitScrapKg = (!hasMetricEntriesPayload && !hasScrapEntriesPayload && scrapKg !== undefined && scrapKg !== null && String(scrapKg).trim() !== '')
+      ? (parseStrictFloat(scrapKg, 'Scrap (kg)', { allowZero: true, allowNull: true }) ?? 0)
+      : null;
+
+    // Pre-validate Refilado & Confeccion KG and bobbins BEFORE writing anything
+    const hasRefiladoProducedKg = type === 'REFILADO' && specificData?.producedKg !== undefined;
+    const refiladoProducedKg = hasRefiladoProducedKg
+      ? parseStrictFloat(specificData.producedKg, 'KG de Refiladora', { allowZero: true, allowNull: true })
+      : undefined;
+
+    const hasConfeccionProducedKg = type === 'CONFECCION' && specificData?.producedKg !== undefined;
+    const confeccionProducedKg = hasConfeccionProducedKg
+      ? parseStrictFloat(specificData.producedKg, 'KG de Confección', { allowZero: true, allowNull: true })
+      : undefined;
+
     const processPayload = {
       machineId: machineId ? parseInt(machineId) : existingOperational?.machineId ?? null,
       operatorId: operatorId ? parseInt(operatorId) : existingOperational?.operatorId ?? null,
@@ -919,12 +1146,12 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
         ? metricTotals.scrapKg
         : hasScrapEntriesPayload
           ? scrapKgFromEntries
-          : (scrapKg ? parseFloat(scrapKg) : existingOperational?.scrapKg ?? 0),
+          : (explicitScrapKg !== null ? explicitScrapKg : existingOperational?.scrapKg ?? 0),
       observations: observations ?? existingOperational?.observations ?? null,
     };
     const previousScrapKg = existingOperational?.scrapKg || 0;
     const nextScrapKg = Number(processPayload.scrapKg) || 0;
-    const scrapDeltaKg = Math.max(0, nextScrapKg - previousScrapKg);
+    const scrapDeltaKg = Math.round((nextScrapKg - previousScrapKg) * 10000) / 10000;
 
     const process = existingOperational
       ? await tx.productionProcess.update({
@@ -955,47 +1182,51 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
       });
     }
 
-    // Save bobbins/lots used by the operator in any plant stage.
-    if (processData.materialLots && Array.isArray(processData.materialLots)) {
+    // Save bobbins/lots used by the operator in any plant stage (idempotent replace).
+    const materialLotsInput = Array.isArray(specificData.materialLots) ? specificData.materialLots : null;
+    let savedMaterialLotsCount = 0;
+    if (materialLotsInput) {
       await tx.materialLot.deleteMany({ where: { processId: process.id } });
 
-      // Clean previous stock movements for this process to ensure idempotency and prevent duplicate accumulation on edit
+      // Clean ONLY previous MATERIAL stock movements for this stage to preserve scrap movements & prevent duplicates
       await tx.stockMovement.deleteMany({
         where: {
           orderId: order.id,
+          itemType: 'MATERIAL',
           observations: { contains: `en etapa ${type}` }
         }
       });
 
-      for (const lot of processData.materialLots) {
-        const initial = parseFloat(lot.initialMeters) || 0;
-        const added = parseFloat(lot.addedMeters) || 0;
-        const final = parseFloat(lot.finalMeters) || 0;
+      for (let idx = 0; idx < materialLotsInput.length; idx++) {
+        const lot = materialLotsInput[idx] || {};
+        const lotNumberText = String(lot.lotNumber || '').trim();
+        const initial = parseStrictFloat(lot.initialMeters, `Metros iniciales de bobina #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
+        const added = parseStrictFloat(lot.addedMeters, `Metros agregados de bobina #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
+        const final = parseStrictFloat(lot.finalMeters, `Metros finales de bobina #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
         const totalUsed = initial + added - final;
-        const initialKg = parseFloat(lot.kg) || 0;
-        const leftoverKg = Math.max(0, parseFloat(lot.leftoverKg) || 0);
+        const initialKg = parseStrictFloat(lot.kg, `Peso (kg) de bobina #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
+        const leftoverKg = parseStrictFloat(lot.leftoverKg, `Kg sobrantes de bobina #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
 
         if (initialKg > 0 && leftoverKg > initialKg) {
-          const err: any = new Error(`El sobrante (${leftoverKg} kg) no puede ser mayor a la cantidad ingresada (${initialKg} kg) para el lote ${lot.lotNumber || 'S/N'}`);
-          err.statusCode = 400;
-          throw err;
+          throw createHttpError(
+            `El sobrante (${leftoverKg} kg) no puede ser mayor a la cantidad ingresada (${initialKg} kg) para el lote ${lotNumberText || 'S/N'}`,
+            400
+          );
         }
 
-        if (totalUsed <= 0 && !(lot.lotNumber || '').trim() && initialKg <= 0 && leftoverKg <= 0) continue;
+        if (totalUsed <= 0 && !lotNumberText && initialKg <= 0 && leftoverKg <= 0) continue;
 
-        let finalObservations = lot.observations || '';
+        let finalObservations = stripLeftoverObservationTag(lot.observations);
         if (leftoverKg > 0) {
-          if (!finalObservations.includes('Sobrante:')) {
-            finalObservations = finalObservations
-              ? `${finalObservations} | Sobrante: ${leftoverKg} kg`
-              : `Sobrante: ${leftoverKg} kg`;
-          }
+          finalObservations = finalObservations
+            ? `${finalObservations} | Sobrante: ${leftoverKg} kg`
+            : `Sobrante: ${leftoverKg} kg`;
         }
 
         await tx.materialLot.create({
           data: {
             processId: process.id,
-            lotNumber: lot.lotNumber,
+            lotNumber: lotNumberText || `Bobina ${savedMaterialLotsCount + 1}`,
             kg: initialKg,
             initialMeters: initial,
             addedMeters: added,
@@ -1004,6 +1235,7 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
             observations: finalObservations || null
           }
         });
+        savedMaterialLotsCount++;
 
         // Record material usage movement
         const usedKg = (initialKg > 0 && leftoverKg > 0)
@@ -1020,7 +1252,7 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
               unit: 'KG',
               sign: -1,
               orderId: order.id,
-              observations: `Consumo real en kg del lote ${lot.lotNumber} en etapa ${type}`
+              observations: `Consumo real en kg del lote ${lotNumberText || `Bobina ${savedMaterialLotsCount}`} en etapa ${type}`
             }
           });
         }
@@ -1037,12 +1269,31 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
               unit: 'KG',
               sign: 1,
               orderId: order.id,
-              observations: `Sobrante devuelto a stock del lote ${lot.lotNumber || 'S/N'} en etapa ${type}: ${leftoverKg} kg`,
+              observations: `Sobrante devuelto a stock del lote ${lotNumberText || 'S/N'} en etapa ${type}: ${leftoverKg} kg`,
               pendingExport: true,
               exported: false
             }
           });
         }
+      }
+    }
+
+    // Save inks used in this stage as independent records (no automatic stock deduction)
+    if (hasInkUsagesPayload) {
+      await tx.processInkUsage.deleteMany({ where: { processId: process.id } });
+
+      for (const ink of parsedInkUsages) {
+        await tx.processInkUsage.create({
+          data: {
+            processId: process.id,
+            brand: ink.brand,
+            inkType: ink.inkType,
+            quantity: ink.quantity,
+            unit: ink.unit,
+            lotNumber: ink.lotNumber,
+            observations: ink.observations
+          }
+        });
       }
     }
 
@@ -1064,33 +1315,50 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
 
     const fallbackProductId = order.productId ?? order.products?.[0]?.productId ?? null;
 
-    // Discount scrap from stock only when the order is linked to a real product
-    if (scrapDeltaKg > 0 && fallbackProductId) {
+    // Keep product scrap stock and movement strictly synchronized (supports both increases and corrections after reopen, zero duplicates)
+    if (scrapDeltaKg !== 0 && fallbackProductId) {
       await tx.currentStock.updateMany({
         where: { productId: fallbackProductId },
         data: {
-          stockActual: { decrement: scrapDeltaKg },
+          stockActual: scrapDeltaKg > 0
+            ? { decrement: scrapDeltaKg }
+            : { increment: Math.abs(scrapDeltaKg) },
           lastUpdate: new Date()
         }
       });
 
-      await tx.stockMovement.create({
-        data: {
-          type: 'EGRESO',
-          itemType: 'PRODUCTO',
-          productId: fallbackProductId,
-          qty: scrapDeltaKg,
-          unit: 'KG',
-          sign: -1,
+      await tx.stockMovement.deleteMany({
+        where: {
           orderId: order.id,
+          itemType: 'PRODUCTO',
           observations: `Scrap detectado en etapa ${type}`
         }
       });
+
+      if (nextScrapKg > 0) {
+        await tx.stockMovement.create({
+          data: {
+            type: 'EGRESO',
+            itemType: 'PRODUCTO',
+            productId: fallbackProductId,
+            qty: nextScrapKg,
+            unit: 'KG',
+            sign: -1,
+            orderId: order.id,
+            observations: `Scrap detectado en etapa ${type}`
+          }
+        });
+      }
     }
 
     if (type === 'IMPRESION' && specificData) {
       const processedMeters = hasMetricEntriesPayload ? metricTotals.meters : parseSafeFloat(specificData.processedMeters);
-      const coilCount = hasMetricEntriesPayload ? metricTotals.coilCount : parseSafeInt(specificData.coilCount);
+      const explicitCoilCount = parseStrictInt(specificData.coilCount, 'Cantidad de bobinas', { allowZero: true, allowNull: true });
+      const coilCount = (hasMetricEntriesPayload && metricTotals.coilCount > 0)
+        ? metricTotals.coilCount
+        : (explicitCoilCount !== null && explicitCoilCount > 0)
+          ? explicitCoilCount
+          : (savedMaterialLotsCount > 0 ? savedMaterialLotsCount : null);
       await tx.processPrinting.upsert({
         where: { processId: process.id },
         update: {
@@ -1122,7 +1390,38 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
         }
       });
     } else if (type === 'REFILADO' && specificData) {
-      const refiladoPayload = {
+      const hasOutputBobbinsPayload = Array.isArray(specificData.outputBobbins);
+      const validatedOutputBobbins: Array<{ label: string; productName: string | null; kg: number; notes: string | null }> = [];
+      if (hasOutputBobbinsPayload) {
+        for (let idx = 0; idx < specificData.outputBobbins.length; idx++) {
+          const bobbin = specificData.outputBobbins[idx] || {};
+          const label = String(bobbin.label || '').trim();
+          const hasKg = bobbin.kg !== null && bobbin.kg !== undefined && String(bobbin.kg).trim() !== '';
+          const notes = normalizeQtyText(bobbin.notes);
+          if (!label && !hasKg && !notes) continue;
+          const kg = parseStrictFloat(bobbin.kg, `Peso de bobina de salida #${idx + 1}`, { allowZero: true, allowNull: true });
+          if (!label && (kg === null || kg === 0)) continue;
+          if (kg === null || kg <= 0) {
+            if (hasKg) {
+              throw createHttpError(`El peso en kg de la bobina de salida #${idx + 1} debe ser mayor a cero.`, 400);
+            }
+            continue;
+          }
+          validatedOutputBobbins.push({
+            label: label || `Bobina ${validatedOutputBobbins.length + 1}`,
+            productName: normalizeQtyText(bobbin.productName),
+            kg,
+            notes
+          });
+        }
+      }
+
+      const explicitCoilCount = parseStrictInt(specificData.coilCount, 'Cantidad de bobinas', { allowZero: true, allowNull: true });
+      const resolvedCoilCount = explicitCoilCount !== null && explicitCoilCount > 0
+        ? explicitCoilCount
+        : (hasOutputBobbinsPayload && validatedOutputBobbins.length > 0 ? validatedOutputBobbins.length : null);
+
+      const refiladoPayload: any = {
         exitSense: specificData.exitSense,
         tacaRight: specificData.tacaRight,
         tacaLeft: specificData.tacaLeft,
@@ -1132,13 +1431,16 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
         anchoEspira: specificData.anchoEspira ? parseFloat(specificData.anchoEspira) : null,
         coilDiameter: specificData.coilDiameter ? parseFloat(specificData.coilDiameter) : null,
         processedMeters: specificData.processedMeters ? parseFloat(specificData.processedMeters) : null,
-        coilCount: specificData.coilCount ? parseInt(specificData.coilCount) : null,
+        coilCount: resolvedCoilCount,
         controlName: specificData.controlName,
         tacaDerIzq: specificData.tacaDerIzq,
         finalAnchoEspira: specificData.finalAnchoEspira ? parseFloat(specificData.finalAnchoEspira) : null,
         finalExitSense: specificData.finalExitSense,
         bobbinCountName: specificData.bobbinCountName,
       };
+      if (hasRefiladoProducedKg) {
+        refiladoPayload.producedKg = refiladoProducedKg;
+      }
 
       const refilado = await tx.processRefilado.upsert({
         where: { processId: process.id },
@@ -1163,51 +1465,67 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
         }
       }
 
-      const outputBobbins = Array.isArray(specificData.outputBobbins) ? specificData.outputBobbins : [];
-      if (outputBobbins.length > 0) {
+      if (hasOutputBobbinsPayload) {
         await tx.refiladoOutputBobbin.deleteMany({ where: { refiladoId: refilado.id } });
-      }
 
-      for (const bobbin of outputBobbins) {
-        const kg = parseFloat(bobbin.kg);
-        if (!bobbin.label || isNaN(kg)) continue;
-
-        await tx.refiladoOutputBobbin.create({
-          data: {
-            refiladoId: refilado.id,
-            label: bobbin.label,
-            productName: bobbin.productName || null,
-            kg,
-            notes: bobbin.notes || null
-          }
-        });
+        for (const bobbin of validatedOutputBobbins) {
+          await tx.refiladoOutputBobbin.create({
+            data: {
+              refiladoId: refilado.id,
+              label: bobbin.label,
+              productName: bobbin.productName,
+              kg: bobbin.kg,
+              notes: bobbin.notes
+            }
+          });
+        }
       }
     } else if (type === 'CONFECCION' && specificData) {
+      const confeccionUpdate: any = {};
+      if (hasConfeccionProducedKg) {
+        confeccionUpdate.producedKg = confeccionProducedKg;
+      }
+
       const confeccion = await tx.processConfeccion.upsert({
         where: { processId: process.id },
-        update: {},
+        update: confeccionUpdate,
         create: {
-          processId: process.id
+          processId: process.id,
+          ...(hasConfeccionProducedKg ? { producedKg: confeccionProducedKg } : {})
         }
       });
 
-      const outputs = Array.isArray(specificData.outputs) ? specificData.outputs : [];
-      await tx.processConfeccionOutput.deleteMany({ where: { confeccionId: confeccion.id } });
-
-      for (const output of outputs) {
-        const bagQty = parseSafeInt(output.bagQty) || 0;
-        const productName = normalizeQtyText(output.productName);
-        if (!productName || bagQty <= 0) continue;
-
-        await tx.processConfeccionOutput.create({
-          data: {
-            confeccionId: confeccion.id,
+      if (Array.isArray(specificData.outputs)) {
+        const validatedOutputs: Array<{ productId: number | null; productName: string; bagQty: number; notes: string | null }> = [];
+        for (let idx = 0; idx < specificData.outputs.length; idx++) {
+          const output = specificData.outputs[idx] || {};
+          const productName = normalizeQtyText(output.productName);
+          const rawBags = output.bagQty;
+          const hasBags = rawBags !== null && rawBags !== undefined && String(rawBags).trim() !== '';
+          if (!productName && !hasBags) continue;
+          const bagQty = parseStrictInt(rawBags, `Cantidad de bolsas #${idx + 1}`, { allowZero: true, allowNull: true }) ?? 0;
+          if (!productName || bagQty <= 0) continue;
+          validatedOutputs.push({
             productId: parseSafeInt(output.productId),
             productName,
             bagQty,
-            notes: output.notes || null
-          }
-        });
+            notes: normalizeQtyText(output.notes)
+          });
+        }
+
+        await tx.processConfeccionOutput.deleteMany({ where: { confeccionId: confeccion.id } });
+
+        for (const output of validatedOutputs) {
+          await tx.processConfeccionOutput.create({
+            data: {
+              confeccionId: confeccion.id,
+              productId: output.productId,
+              productName: output.productName,
+              bagQty: output.bagQty,
+              notes: output.notes
+            }
+          });
+        }
       }
     }
 
@@ -1293,23 +1611,29 @@ const validateStageHasProductionMetrics = (process: any, stage: string, observat
     const meters = Number(process.printingData?.processedMeters) || 0;
     const coilCount = Number(process.printingData?.coilCount) || 0;
     const metricTotal = (process.metricEntries || []).reduce((acc: number, m: any) => acc + (Number(m.meters) || 0), 0);
-    hasProduction = meters > 0 || coilCount > 0 || metricTotal > 0;
+    const hasLots = (process.materialLots || []).some((l: any) => (Number(l.kg) || 0) > 0 || (Number(l.totalUsedMeters) || 0) > 0);
+    hasProduction = meters > 0 || coilCount > 0 || metricTotal > 0 || hasLots;
   } else if (stage === 'LAMINACION') {
     const meters = Number(process.laminationData?.processedMeters) || 0;
     const metricTotal = (process.metricEntries || []).reduce((acc: number, m: any) => acc + (Number(m.meters) || 0), 0);
-    hasProduction = meters > 0 || metricTotal > 0;
+    const hasLots = (process.materialLots || []).some((l: any) => (Number(l.kg) || 0) > 0 || (Number(l.totalUsedMeters) || 0) > 0);
+    hasProduction = meters > 0 || metricTotal > 0 || hasLots;
   } else if (stage === 'REFILADO') {
     const meters = Number(process.refiladoData?.processedMeters) || 0;
+    const producedKg = Number(process.refiladoData?.producedKg) || 0;
     const bobbins = (process.refiladoData?.outputBobbins || []).length;
     const scrapKg = Number(process.scrapKg) || 0;
-    hasProduction = meters > 0 || bobbins > 0 || scrapKg > 0;
+    hasProduction = meters > 0 || producedKg > 0 || bobbins > 0 || scrapKg > 0;
   } else if (stage === 'CONFECCION') {
     const totalBags = (process.confeccionData?.outputs || []).reduce((acc: number, o: any) => acc + (Number(o.bagQty) || 0), 0);
-    hasProduction = totalBags > 0;
+    const producedKg = Number(process.confeccionData?.producedKg) || 0;
+    hasProduction = totalBags > 0 || producedKg > 0;
   }
 
   if (!hasProduction) {
-    const cleanObs = String(observations || process.observations || '').trim();
+    const rawObs = String(observations || process.observations || '').trim();
+    const defaultStartObs = `Inicio de ${PROCESS_TYPE_LABELS[stage] || stage}`;
+    const cleanObs = rawObs === defaultStartObs ? '' : rawObs;
     if (!cleanObs || cleanObs.length < 5) {
       throw new Error(`No se puede finalizar ${PROCESS_TYPE_LABELS[stage] || stage} sin registrar produccion. Si se trata de un cierre excepcional o sin tirada, ingrese una observacion explicativa de al menos 5 caracteres.`);
     }
@@ -1346,7 +1670,8 @@ export const updateStageAction = async (orderId: number, data: any, actor?: Acto
             laminationData: true,
             refiladoData: { include: { outputBobbins: true } },
             confeccionData: { include: { outputs: true } },
-            metricEntries: true
+            metricEntries: true,
+            materialLots: true
           }
         }
       }
@@ -1440,6 +1765,22 @@ export const updateStageAction = async (orderId: number, data: any, actor?: Acto
       }
 
       throw new Error(`Primero inicia ${PROCESS_TYPE_LABELS[stage]} antes de marcarla terminada`);
+    }
+
+    // 2.5 Protect production flow coherence: cannot finalize a stage if an earlier planned stage is open/reopened
+    const plannedStagesForFinish = getOrderedPlannedStages(order.processes || []);
+    const finishStageIndex = plannedStagesForFinish.indexOf(stage);
+    if (finishStageIndex > 0) {
+      const incompletePreviousStages = plannedStagesForFinish
+        .slice(0, finishStageIndex)
+        .filter((prevStage) => !isStageComplete(order, prevStage));
+      if (incompletePreviousStages.length > 0) {
+        const prevLabels = incompletePreviousStages.map((s) => PROCESS_TYPE_LABELS[s] || s).join(', ');
+        throw createHttpError(
+          `No se puede finalizar la etapa ${PROCESS_TYPE_LABELS[stage] || stage} mientras existan etapas anteriores abiertas o sin finalizar (${prevLabels}). Finalice primero las etapas previas para mantener la coherencia del flujo productivo.`,
+          409
+        );
+      }
     }
 
     // 3. Validate minimum production recorded or mandatory exceptional closure explanation
@@ -1631,6 +1972,8 @@ export const finalizeOrder = async (id: number, actor?: ActorContext) => {
   ensureProductionActor(actor);
 
   return await prisma.$transaction(async (tx) => {
+    await acquireOrderRowLock(tx, id);
+
     const order = await tx.productionOrder.findUnique({
       where: { id },
       include: { processes: true, products: true }
@@ -1653,35 +1996,54 @@ export const finalizeOrder = async (id: number, actor?: ActorContext) => {
     const { productId: fallbackProductId, qty: qtyProduced } = getFinishedStockData(order);
 
     if (fallbackProductId && qtyProduced > 0) {
-      // Increase product stock
-      await tx.currentStock.upsert({
-        where: { productId: fallbackProductId },
-      update: {
-        stockActual: { increment: qtyProduced },
-        lastUpdate: new Date()
-      },
-      create: {
-        productId: fallbackProductId,
-        stockActual: qtyProduced,
-        itemType: 'PRODUCTO',
-        unit: order.unit,
-        lastUpdate: new Date()
-      }
-    });
-
-      // Record stock movement
-      await tx.stockMovement.create({
-        data: {
-          type: 'INGRESO',
+      // Idempotency guard: ensure net finished product stock is never added twice for the same order
+      const existingFinishedMovements = await tx.stockMovement.findMany({
+        where: {
+          orderId: order.id,
           itemType: 'PRODUCTO',
           productId: fallbackProductId,
-          qty: qtyProduced,
-          unit: order.unit,
-          sign: 1,
-          orderId: order.id,
-          observations: `Producción finalizada de orden ${order.orderNumber}`
+          type: { in: ['INGRESO', 'AJUSTE'] }
         }
       });
+
+      const netFinishedQty = existingFinishedMovements.reduce(
+        (acc: number, mov: any) => acc + (Number(mov.qty || 0) * Number(mov.sign || 0)),
+        0
+      );
+
+      const qtyToAdd = Math.max(0, qtyProduced - netFinishedQty);
+
+      if (qtyToAdd > 0) {
+        // Increase product stock
+        await tx.currentStock.upsert({
+          where: { productId: fallbackProductId },
+          update: {
+            stockActual: { increment: qtyToAdd },
+            lastUpdate: new Date()
+          },
+          create: {
+            productId: fallbackProductId,
+            stockActual: qtyToAdd,
+            itemType: 'PRODUCTO',
+            unit: order.unit,
+            lastUpdate: new Date()
+          }
+        });
+
+        // Record stock movement
+        await tx.stockMovement.create({
+          data: {
+            type: 'INGRESO',
+            itemType: 'PRODUCTO',
+            productId: fallbackProductId,
+            qty: qtyToAdd,
+            unit: order.unit,
+            sign: 1,
+            orderId: order.id,
+            observations: `Producción finalizada de orden ${order.orderNumber}`
+          }
+        });
+      }
     }
 
     return updatedOrder;
@@ -1830,6 +2192,164 @@ export const reopenFinishedOrder = async (id: number, reason?: string, actor?: A
   }, TRANSACTION_OPTIONS);
 };
 
+export const reopenStage = async (
+  orderId: number,
+  rawStage: string,
+  reason?: string,
+  actor?: ActorContext
+) => {
+  ensureAdmin(actor);
+
+  if (isNaN(orderId) || orderId <= 0) {
+    throw createHttpError('ID de orden inválido.', 400);
+  }
+
+  const stage = String(rawStage || '').trim().toUpperCase();
+  if (!PROCESS_APPROVAL_FIELDS[stage]) {
+    throw createHttpError('Etapa inválida. Debe ser IMPRESION, LAMINACION, REFILADO o CONFECCION.', 400);
+  }
+
+  const cleanReason = String(reason || '').trim();
+  if (cleanReason.length < 3) {
+    throw createHttpError('Debe indicar un motivo obligatorio para reabrir la etapa (mínimo 3 caracteres).', 400);
+  }
+
+  return await prisma.$transaction(async (tx) => {
+    await acquireOrderRowLock(tx, orderId);
+
+    const order = await tx.productionOrder.findUnique({
+      where: { id: orderId },
+      include: {
+        processes: {
+          orderBy: { id: 'asc' }
+        }
+      }
+    });
+
+    if (!order) {
+      throw createHttpError('Orden no encontrada.', 404);
+    }
+
+    if (order.status === 'Entregadas') {
+      throw createHttpError('No se puede reabrir una etapa de una orden que ya fue entregada.', 400);
+    }
+
+    if (order.status === 'Finalizadas') {
+      throw createHttpError(
+        'La orden completa se encuentra finalizada. Para editar una etapa de una orden cerrada, primero utilice la acción "Reabrir orden".',
+        400
+      );
+    }
+
+    if (!isStageComplete(order, stage)) {
+      throw createHttpError(
+        `Solo se pueden reabrir etapas finalizadas. La etapa ${PROCESS_TYPE_LABELS[stage] || stage} no se encuentra finalizada.`,
+        400
+      );
+    }
+
+    // Protección de etapas posteriores: bloquear si existen etapas posteriores ya finalizadas
+    const stageIdx = STAGE_SEQUENCE.indexOf(stage as any);
+    const finalizedLaterStages = STAGE_SEQUENCE.slice(stageIdx + 1).filter((laterStage) =>
+      isStageComplete(order, laterStage)
+    );
+
+    if (finalizedLaterStages.length > 0) {
+      const laterLabels = finalizedLaterStages.map((s) => PROCESS_TYPE_LABELS[s] || s).join(', ');
+      throw createHttpError(
+        `No se puede reabrir la etapa ${PROCESS_TYPE_LABELS[stage] || stage} porque existen etapas posteriores ya finalizadas (${laterLabels}). Para proteger la consistencia del flujo productivo, primero debe reabrir las etapas posteriores en orden inverso.`,
+        409
+      );
+    }
+
+    const finalizedProc = (order.processes || [])
+      .filter((p: any) => p.type === stage && p.status === 'finalizado')
+      .sort((a: any, b: any) => (b.id || 0) - (a.id || 0))[0];
+
+    const anyOperationalProc = finalizedProc ?? (order.processes || [])
+      .filter((p: any) => p.type === stage && p.status !== 'Planificada')
+      .sort((a: any, b: any) => (b.id || 0) - (a.id || 0))[0];
+
+    const plannedProc = (order.processes || []).find(
+      (p: any) => p.type === stage && p.status === 'Planificada'
+    );
+
+    const previousProcessStatus = anyOperationalProc?.status || 'finalizado';
+
+    const reopenedProcess = anyOperationalProc
+      ? await tx.productionProcess.update({
+          where: { id: anyOperationalProc.id },
+          data: {
+            status: 'en_proceso',
+            endTime: null
+          }
+        })
+      : await tx.productionProcess.create({
+          data: {
+            orderId: order.id,
+            type: stage,
+            status: 'en_proceso',
+            machineId: plannedProc?.machineId ?? order.machineId ?? null,
+            startTime: new Date(),
+            scrapKg: 0,
+            observations: `Etapa reabierta por administración: ${cleanReason}`
+          }
+        });
+
+    // Act exclusively on the selected stage approval flag; keep all other stages untouched
+    await tx.productionOrder.update({
+      where: { id: order.id },
+      data: {
+        [PROCESS_APPROVAL_FIELDS[stage]]: false,
+        status: 'En proceso'
+      }
+    });
+
+    const adminUser = actor?.userId
+      ? await tx.user.findUnique({
+          where: { id: actor.userId },
+          select: { id: true, username: true, name: true }
+        })
+      : null;
+
+    const reopenedAt = new Date().toISOString();
+    const auditLog = await tx.systemAuditLog.create({
+      data: {
+        userId: adminUser?.id ?? actor?.userId ?? null,
+        userStr: adminUser ? `${adminUser.name} (${adminUser.username})` : 'Administrador',
+        action: 'REOPEN_STAGE',
+        entity: 'ProductionProcess',
+        details: JSON.stringify({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          processId: reopenedProcess.id,
+          stage,
+          stageLabel: PROCESS_TYPE_LABELS[stage] || stage,
+          adminId: adminUser?.id ?? actor?.userId ?? null,
+          adminUsername: adminUser?.username ?? null,
+          adminName: adminUser?.name ?? 'Administrador',
+          reason: cleanReason,
+          previousProcessStatus,
+          newProcessStatus: 'en_proceso',
+          reopenedAt
+        })
+      }
+    });
+
+    return {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      stage,
+      stageLabel: PROCESS_TYPE_LABELS[stage] || stage,
+      process: reopenedProcess,
+      auditLogId: auditLog.id,
+      reopenedBy: adminUser?.name || 'Administrador',
+      reason: cleanReason,
+      reopenedAt
+    };
+  }, TRANSACTION_OPTIONS);
+};
+
 export const deleteOrder = async (id: number, actor?: ActorContext) => {
   ensureAdmin(actor);
 
@@ -1849,6 +2369,7 @@ export const deleteOrder = async (id: number, actor?: ActorContext) => {
       await tx.materialLot.deleteMany({ where: { processId: p.id } });
       await tx.processMetricEntry.deleteMany({ where: { processId: p.id } });
       await tx.processScrapEntry.deleteMany({ where: { processId: p.id } });
+      await tx.processInkUsage.deleteMany({ where: { processId: p.id } });
       await tx.processTimeLog.deleteMany({ where: { processId: p.id } });
 
       const print = await tx.processPrinting.findUnique({ where: { processId: p.id }, select: { id: true } });
@@ -1925,6 +2446,11 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
               createdAt: 'asc'
             }
           },
+          inkUsages: {
+            orderBy: {
+              id: 'asc'
+            }
+          },
           timeLogs: {
             include: {
               operator: true
@@ -1980,6 +2506,7 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
     'Etapa Impresión - Metros',
     'Etapa Impresión - Scrap (Kg)',
     'Etapa Impresión - Lotes',
+    'Etapa Impresión - Tintas',
     'Etapa Impresión - Tiempos',
     'Etapa Impresión - Total Horas',
     'Etapa Laminación - Máquina',
@@ -1992,6 +2519,7 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
     'Etapa Refilado - Máquina',
     'Etapa Refilado - Operario',
     'Etapa Refilado - Metros',
+    'Etapa Refilado - Kg Producción',
     'Etapa Refilado - Scrap (Kg)',
     'Etapa Refilado - Scrap Detalle',
     'Etapa Refilado - Tiempos',
@@ -2014,14 +2542,17 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
     'Etapa Confeccion - Operario',
     'Etapa Confeccion - Tiempos',
     'Etapa Confeccion - Total Horas',
+    'Etapa Confeccion - Kg Producción',
     'Etapa Confeccion - Productos/Bolsas'
   ].join(';');
 
   const rows = orders.map(o => {
-    const impresion = o.processes.find((p: any) => p.type === 'IMPRESION');
-    const laminacion = o.processes.find((p: any) => p.type === 'LAMINACION');
-    const refilado = o.processes.find((p: any) => p.type === 'REFILADO');
-    const confeccion = o.processes.find((p: any) => p.type === 'CONFECCION');
+    const pickStageProcess = (stageType: string) =>
+      getLatestProcessByType(o.processes, stageType) || o.processes.find((p: any) => p.type === stageType);
+    const impresion = pickStageProcess('IMPRESION');
+    const laminacion = pickStageProcess('LAMINACION');
+    const refilado = pickStageProcess('REFILADO');
+    const confeccion = pickStageProcess('CONFECCION');
 
     const formatLots = (proc: any) => {
       if (!proc?.materialLots || proc.materialLots.length === 0) return '-';
@@ -2039,6 +2570,13 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
         ].filter(Boolean);
         return parts.join(' / ');
       }).join(' | ');
+    };
+
+    const formatInks = (proc: any) => {
+      if (!proc?.inkUsages || proc.inkUsages.length === 0) return '-';
+      return proc.inkUsages
+        .map((ink: any) => `${ink.brand} - ${ink.inkType}: ${ink.quantity} ${ink.unit}`)
+        .join(' | ');
     };
 
     const formatStageLotsAndMetrics = (proc: any) => (
@@ -2156,6 +2694,7 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
       impresion?.printingData?.processedMeters || '-',
       impresion?.scrapKg ?? '-',
       formatStageLotsAndMetrics(impresion),
+      formatInks(impresion),
       formatTimeLogs(impresion),
       formatTotalHours(impresion),
       laminacion?.machine?.name || '-',
@@ -2168,6 +2707,7 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
       refilado?.machine?.name || '-',
       refilado?.operator ? `${refilado.operator.firstName} ${refilado.operator.lastName}` : '-',
       refilado?.refiladoData?.processedMeters || '-',
+      refilado?.refiladoData?.producedKg ?? '-',
       refilado?.scrapKg ?? '-',
       scrapDetalleRefilado,
       formatTimeLogs(refilado),
@@ -2190,6 +2730,7 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
       confeccion?.operator ? `${confeccion.operator.firstName} ${confeccion.operator.lastName}` : '-',
       formatTimeLogs(confeccion),
       formatTotalHours(confeccion),
+      confeccion?.confeccionData?.producedKg ?? '-',
       bolsasConfeccion
     ].map(val => `"${val}"`).join(';');
   });
@@ -3086,6 +3627,12 @@ export const registerConsumptions = async (orderId: number, data: any, actor?: A
 
     if (normalizedStage && ['IMPRESION', 'LAMINACION', 'REFILADO', 'CONFECCION'].includes(normalizedStage)) {
       await validateMachineStageAuthorization(actor, normalizedStage, tx);
+      if (isStageComplete(parentOrder, normalizedStage)) {
+        throw createHttpError(
+          `La etapa ${PROCESS_TYPE_LABELS[normalizedStage] || normalizedStage} se encuentra finalizada. Un administrador debe utilizar "Reabrir etapa" para modificar o cargar consumos.`,
+          400
+        );
+      }
     }
 
     if (normalizeRole(actor?.role) === 'MACHINE' && actor?.machineId) {

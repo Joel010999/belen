@@ -14,6 +14,7 @@ router.delete('/:id', requireRoles('ADMIN'), orderController.deleteOrder);
 router.put('/:id', requireRoles('ADMIN'), orderController.updateOrder);
 router.get('/stats/costs', requireRoles('ADMIN'), orderController.getCostStats);
 router.post('/:id/reopen', requireRoles('ADMIN'), orderController.reopenFinishedOrder);
+router.post('/:id/stages/:stage/reopen', requireRoles('ADMIN'), orderController.reopenStage);
 
 // Export and stats
 router.get('/export-csv', requireRoles('ADMIN'), orderController.exportOrdersCSV);

@@ -117,6 +117,21 @@ export const reopenFinishedOrder = async (req: Request, res: Response) => {
   }
 };
 
+export const reopenStage = async (req: Request, res: Response) => {
+  try {
+    const result = await orderService.reopenStage(
+      parseInt(req.params.id as string),
+      String(req.params.stage || ''),
+      req.body?.reason,
+      getActor(req)
+    );
+    res.json(result);
+  } catch (error: any) {
+    const status = error.status || error.statusCode || 400;
+    res.status(status).json({ error: error.message });
+  }
+};
+
 export const deleteOrder = async (req: Request, res: Response) => {
   try {
     await orderService.deleteOrder(parseInt(req.params.id as string), getActor(req));
