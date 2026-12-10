@@ -94,6 +94,43 @@ export const OrderHistory: React.FC = () => {
     maximumFractionDigits: 0
   }).format(value || 0);
 
+  const statusCounts = {
+    ALL: orders.length,
+    Finalizadas: orders.filter((o) => o.status === 'Finalizadas').length,
+    'En proceso': orders.filter((o) => o.status === 'En proceso').length,
+    'Órdenes por realizar': orders.filter((o) => o.status === 'Órdenes por realizar').length,
+    Entregadas: orders.filter((o) => o.status === 'Entregadas').length,
+  };
+
+  const getStatusBadgeStyle = (status: string): React.CSSProperties => {
+    if (status === 'Finalizadas') {
+      return {
+        backgroundColor: 'rgba(34, 197, 94, 0.16)',
+        color: '#86efac',
+        border: '1px solid rgba(34, 197, 94, 0.4)',
+      };
+    }
+    if (status === 'En proceso') {
+      return {
+        backgroundColor: 'rgba(37, 99, 235, 0.18)',
+        color: '#93c5fd',
+        border: '1px solid rgba(59, 130, 246, 0.45)',
+      };
+    }
+    if (status === 'Entregadas') {
+      return {
+        backgroundColor: 'rgba(139, 92, 246, 0.16)',
+        color: '#c4b5fd',
+        border: '1px solid rgba(139, 92, 246, 0.4)',
+      };
+    }
+    return {
+      backgroundColor: 'rgba(148, 163, 184, 0.14)',
+      color: '#cbd5e1',
+      border: '1px solid rgba(148, 163, 184, 0.35)',
+    };
+  };
+
   return (
     <div className="fade-in">
       <div
@@ -212,9 +249,55 @@ export const OrderHistory: React.FC = () => {
             ariaLabel="Fecha Hasta"
           />
         </div>
+
+        {/* Accesos rápidos de estado para ubicar órdenes finalizadas / reabribles en 1 clic */}
+        <div
+          data-testid="history-status-pills"
+          style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid rgba(255,255,255,0.06)', alignItems: 'center' }}
+        >
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginRight: '0.25rem' }}>
+            Acceso rápido:
+          </span>
+          {([
+            { value: 'ALL', label: `Todas (${statusCounts.ALL})` },
+            { value: 'Finalizadas', label: `Finalizadas (${statusCounts.Finalizadas})` },
+            { value: 'En proceso', label: `En proceso (${statusCounts['En proceso']})` },
+            { value: 'Órdenes por realizar', label: `Por realizar (${statusCounts['Órdenes por realizar']})` },
+            { value: 'Entregadas', label: `Entregadas (${statusCounts.Entregadas})` },
+          ] as const).map((pill) => {
+            const active = filterStatus === pill.value;
+            return (
+              <button
+                key={pill.value}
+                type="button"
+                data-testid={`history-pill-${pill.value}`}
+                onClick={() => setFilterStatus(pill.value)}
+                style={{
+                  padding: '0.35rem 0.75rem',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  borderRadius: '999px',
+                  border: active
+                    ? '1px solid var(--primary)'
+                    : pill.value === 'Finalizadas'
+                      ? '1px solid rgba(245, 158, 11, 0.45)'
+                      : '1px solid var(--border)',
+                  backgroundColor: active
+                    ? 'var(--primary)'
+                    : pill.value === 'Finalizadas'
+                      ? 'rgba(245, 158, 11, 0.12)'
+                      : 'rgba(255,255,255,0.04)',
+                  color: active ? '#ffffff' : pill.value === 'Finalizadas' ? '#fbbf24' : 'var(--text-main)',
+                }}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="card table-responsive" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="card table-responsive" style={{ padding: 0, overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>Cargando historico...</div>
         ) : (
@@ -229,14 +312,15 @@ export const OrderHistory: React.FC = () => {
                   textTransform: 'uppercase'
                 }}
               >
-                <th style={{ padding: '1.25rem' }}>N Orden</th>
-                <th>Fecha Cierre</th>
-                <th>Cliente</th>
-                <th>Producto</th>
-                <th>KG Prod. (Ref / Conf)</th>
-                <th>Kg Consumidos</th>
-                <th>Costo Insumos</th>
-                <th>Acciones</th>
+                <th style={{ padding: '1rem 0.9rem' }}>N Orden</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Estado</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Fecha Cierre</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Cliente</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Producto</th>
+                <th style={{ padding: '1rem 0.75rem' }}>KG Prod. (Ref / Conf)</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Kg Consumidos</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Costo Insumos</th>
+                <th style={{ padding: '1rem 0.9rem' }}>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -250,6 +334,11 @@ export const OrderHistory: React.FC = () => {
                   .sort((a: any, b: any) => (b.id || 0) - (a.id || 0))[0];
                 const refKg = refProc?.refiladoData?.producedKg;
                 const confKg = confProc?.confeccionData?.producedKg;
+                const finishedStagesCount = new Set(
+                  (order.processes || [])
+                    .filter((p: any) => String(p.status || '').toLowerCase() === 'finalizado')
+                    .map((p: any) => p.type)
+                ).size;
                 const totalCostArs = order.consumptions?.reduce((acc: number, c: any) => {
                   const unitPrice = c.unitPrice ?? c.supply?.price;
                   const subtotalUsd = c.calculatedCost ?? (unitPrice ? (c.realQty || 0) * unitPrice : 0);
@@ -262,17 +351,39 @@ export const OrderHistory: React.FC = () => {
                     style={{ borderBottom: '1px solid var(--border)', transition: 'background 0.2s' }}
                     className="hover-row"
                   >
-                    <td data-label="N Orden" style={{ padding: '1.25rem', fontWeight: 700, color: 'var(--primary)' }}>
+                    <td data-label="N Orden" style={{ padding: '0.9rem', fontWeight: 700, color: 'var(--primary)', whiteSpace: 'nowrap' }}>
                       {order.orderNumber}
                     </td>
-                    <td data-label="Fecha Cierre" style={{ fontSize: '0.85rem' }}>
+                    <td data-label="Estado" style={{ padding: '0.85rem 0.75rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'flex-start' }}>
+                        <span
+                          style={{
+                            ...getStatusBadgeStyle(order.status),
+                            display: 'inline-block',
+                            padding: '0.22rem 0.6rem',
+                            borderRadius: '999px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {order.status}
+                        </span>
+                        {order.status !== 'Finalizadas' && order.status !== 'Entregadas' && finishedStagesCount > 0 && (
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                            {finishedStagesCount} {finishedStagesCount === 1 ? 'etapa fin.' : 'etapas fin.'}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td data-label="Fecha Cierre" style={{ padding: '0.85rem 0.75rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
                       {formatDateAR(order.closedAt || order.updatedAt)}
                     </td>
-                    <td data-label="Cliente" style={{ color: 'var(--text-muted)' }}>
+                    <td data-label="Cliente" style={{ padding: '0.85rem 0.75rem', color: 'var(--text-muted)' }}>
                       {order.client?.name}
                     </td>
-                    <td data-label="Producto">{order.product?.name}</td>
-                    <td data-label="KG Prod. (Ref / Conf)" style={{ fontSize: '0.82rem' }}>
+                    <td data-label="Producto" style={{ padding: '0.85rem 0.75rem' }}>{order.product?.name}</td>
+                    <td data-label="KG Prod. (Ref / Conf)" style={{ padding: '0.85rem 0.75rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                       {refKg == null && confKg == null ? (
                         <span style={{ color: 'var(--text-muted)' }}>-</span>
                       ) : (
@@ -282,16 +393,34 @@ export const OrderHistory: React.FC = () => {
                         </div>
                       )}
                     </td>
-                    <td data-label="Kg Consumidos">{totalKg.toFixed(2)} kg</td>
-                    <td data-label="Costo Insumos" style={{ fontWeight: 700, color: 'var(--primary)' }}>{formatCurrency(totalCostArs)}</td>
-                    <td data-label="Acciones">
+                    <td data-label="Kg Consumidos" style={{ padding: '0.85rem 0.75rem', whiteSpace: 'nowrap' }}>{totalKg.toFixed(2)} kg</td>
+                    <td data-label="Costo Insumos" style={{ padding: '0.85rem 0.75rem', fontWeight: 700, color: 'var(--primary)', whiteSpace: 'nowrap' }}>{formatCurrency(totalCostArs)}</td>
+                    <td data-label="Acciones" style={{ padding: '0.85rem 0.9rem' }}>
                       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <Link to={`/ordenes/${order.id}`} style={{ color: 'var(--text-muted)', background: 'none' }} title="Ver Detalle">
-                          <Eye size={18} />
+                        <Link
+                          to={`/ordenes/${order.id}`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            color: 'var(--text-main)',
+                            background: 'rgba(255,255,255,0.06)',
+                            border: '1px solid var(--border)',
+                            borderRadius: '6px',
+                            padding: '0.3rem 0.55rem',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                          }}
+                          title="Ver detalle de orden y etapas"
+                        >
+                          <Eye size={14} />
+                          <span>Detalle</span>
                         </Link>
                         {user?.role === 'ADMIN' && order.status === 'Finalizadas' && (
                           <button
                             type="button"
+                            data-testid={`history-reopen-order-${order.id}`}
                             onClick={() => {
                               setReopenError(null);
                               setReopenTarget(order);
@@ -300,19 +429,28 @@ export const OrderHistory: React.FC = () => {
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '0.35rem',
-                              padding: '0.3rem 0.6rem',
+                              padding: '0.3rem 0.65rem',
                               fontSize: '0.75rem',
                               fontWeight: 700,
                               borderRadius: '6px',
                               backgroundColor: 'rgba(245, 158, 11, 0.16)',
                               color: '#fbbf24',
-                              border: '1px solid rgba(245, 158, 11, 0.45)'
+                              border: '1px solid rgba(245, 158, 11, 0.45)',
+                              whiteSpace: 'nowrap',
                             }}
                             title="Reabrir orden finalizada"
                           >
                             <RotateCcw size={14} />
                             <span>Reabrir orden</span>
                           </button>
+                        )}
+                        {user?.role === 'ADMIN' && order.status === 'Entregadas' && (
+                          <span
+                            title="Las órdenes entregadas no pueden reabrirse"
+                            style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
+                          >
+                            Entregada
+                          </span>
                         )}
                       </div>
                     </td>
@@ -321,7 +459,7 @@ export const OrderHistory: React.FC = () => {
               })}
               {filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan={8} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <td colSpan={9} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                     No se encontraron ordenes con estos filtros.
                   </td>
                 </tr>

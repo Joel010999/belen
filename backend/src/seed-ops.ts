@@ -7,18 +7,19 @@ async function main() {
   
   // Upsert Operators
   const ops = [
-    { firstName: 'Tomás', lastName: 'Díaz', code: 'OP001' },
-    { firstName: 'Emanuel', lastName: 'Melero', code: 'OP002' },
-    { firstName: 'Franco', lastName: 'Borghi', code: 'OP003' },
-    { firstName: 'Thiago', lastName: 'Ferreira', code: 'OP004' },
-    { firstName: 'Franco', lastName: 'Castro', code: 'OP005' },
-    { firstName: 'Gervasio', lastName: '', code: 'OP006' }
+    { firstName: 'Tomás', lastName: 'Díaz', code: 'OP001', active: false },
+    { firstName: 'Emanuel', lastName: 'Melero', code: 'OP002', active: true },
+    { firstName: 'Franco', lastName: 'Borghi', code: 'OP003', active: true },
+    { firstName: 'Tiago', lastName: 'Ferreyra', code: 'OP004', active: true },
+    { firstName: 'Franco', lastName: 'Castro', code: 'OP005', active: true },
+    { firstName: 'Gervasio', lastName: 'Ochoa', code: 'OP006', active: true },
+    { firstName: 'Emanuel', lastName: 'Ferreyra', code: 'OP007', active: true }
   ];
 
   for (const op of ops) {
     const existing = await prisma.operator.findFirst({ where: { firstName: op.firstName, lastName: op.lastName }});
     if (!existing) {
-      await prisma.operator.create({ data: { firstName: op.firstName, lastName: op.lastName, active: true, legajo: op.code, role: 'OPERATOR' } });
+      await prisma.operator.create({ data: { firstName: op.firstName, lastName: op.lastName, active: op.active, legajo: op.code, role: 'OPERATOR' } });
     }
   }
 

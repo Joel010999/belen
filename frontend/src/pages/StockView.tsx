@@ -114,7 +114,7 @@ export const StockView: React.FC = () => {
             return ['INSUMO', 'TINTA', 'ADHESIVO', 'SOLVENTE', 'RETICULANTE'].includes(itemCategory.toUpperCase());
         }
         if (selectedFilter === 'MATERIAL') {
-            return ['MATERIAL', 'SUSTRATO', 'POLIETILENO', 'BOPP', 'POLIESTER', 'NYLON'].includes(itemCategory.toUpperCase());
+            return ['MATERIAL', 'SUSTRATO', 'POLIETILENO', 'POLIPROPILENO', 'BOPP', 'COEX', 'POLIESTER', 'NYLON'].includes(itemCategory.toUpperCase());
         }
         return itemCategory.toUpperCase() === selectedFilter.toUpperCase();
     };
@@ -177,7 +177,7 @@ export const StockView: React.FC = () => {
                 </div>
             </div>
 
-            <div className="card table-responsive" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="card table-responsive" style={{ padding: 0, overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                         <tr style={{ textAlign: 'left', backgroundColor: 'rgba(255,255,255,0.02)', borderBottom: '2px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>

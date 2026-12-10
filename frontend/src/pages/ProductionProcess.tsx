@@ -36,6 +36,7 @@ import { FormSection } from '../components/FormSection';
 import { OrderConsumptions } from '../components/OrderConsumptions';
 import { DateInputAR } from '../components/DateInputAR';
 import { TimeInput24h } from '../components/TimeInput24h';
+import { formatTacaSelection } from '../utils/technicalFormat';
 import { ReopenOrderModal } from '../components/ReopenOrderModal';
 import { ReopenStageModal } from '../components/ReopenStageModal';
 import { useAuth } from '../hooks/useAuth';
@@ -446,7 +447,11 @@ export const ProductionProcess: React.FC = () => {
             copy.value = selectedOrder.technicalSpec.refiladoExitSense;
           }
           if (copy.controlName === 'Taca der-izq') {
-            const taca = selectedOrder.technicalSpec?.refiladoTacaRight || selectedOrder.technicalSpec?.refiladoTacaLeft;
+            const taca = formatTacaSelection(
+              selectedOrder.technicalSpec?.refiladoTacaRight,
+              selectedOrder.technicalSpec?.refiladoTacaLeft,
+              ''
+            );
             if (taca) copy.value = taca;
           }
           if (copy.controlName === 'Ancho espira' && selectedOrder.technicalSpec?.refiladoAnchoEspira) {
@@ -2246,7 +2251,14 @@ export const ProductionProcess: React.FC = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem' }}>
                       <DataPill label="Sentido de Salida" value={selectedOrder.technicalSpec?.printingExitSense || '-'} />
                       <DataPill label="Posición" value={selectedOrder.technicalSpec?.pie ? 'De Pie' : selectedOrder.technicalSpec?.cabeza ? 'De Cabeza' : '-'} />
-                      <DataPill label="Taca" value={selectedOrder.technicalSpec?.tacaRight ? 'Derecha' : selectedOrder.technicalSpec?.tacaLeft ? 'Izquierda' : '-'} />
+                      <DataPill
+                        label="Trabajo terminado en Refiladora"
+                        value={selectedOrder.technicalSpec?.printingRefiladoFinished || 'Sin definir'}
+                      />
+                      <DataPill
+                        label="Taca"
+                        value={formatTacaSelection(selectedOrder.technicalSpec?.tacaRight, selectedOrder.technicalSpec?.tacaLeft)}
+                      />
                       <DataPill label="Tipo de Impresión" value={selectedOrder.technicalSpec?.printingType || '-'} />
                       <DataPill label="Diámetro de Bobina" value={selectedOrder.technicalSpec?.printingCoilDiameter ? `${selectedOrder.technicalSpec.printingCoilDiameter} mm` : '-'} />
                       <DataPill label="Centrado de Clisé" value={selectedOrder.technicalSpec?.clisheAlignment || '-'} />
@@ -2331,8 +2343,10 @@ export const ProductionProcess: React.FC = () => {
                       <DataPill label="Sentido Salida Cliente" value={selectedOrder.technicalSpec?.refiladoExitSense || '-'} />
                       <DataPill label="De Pie" value={selectedOrder.technicalSpec?.refiladoDePie ? 'Sí' : 'No'} />
                       <DataPill label="De Cabeza" value={selectedOrder.technicalSpec?.refiladoDeCabeza ? 'Sí' : 'No'} />
-                      <DataPill label="Taca Derecha" value={selectedOrder.technicalSpec?.refiladoTacaRight || '-'} />
-                      <DataPill label="Taca Izquierda" value={selectedOrder.technicalSpec?.refiladoTacaLeft || '-'} />
+                      <DataPill
+                        label="Taca Refiladora"
+                        value={formatTacaSelection(selectedOrder.technicalSpec?.refiladoTacaRight, selectedOrder.technicalSpec?.refiladoTacaLeft)}
+                      />
                       <DataPill label="Ancho Espira" value={selectedOrder.technicalSpec?.refiladoAnchoEspira != null ? `${selectedOrder.technicalSpec.refiladoAnchoEspira} mm` : '-'} />
                       <DataPill label="Diámetro Bobinas CMM" value={selectedOrder.technicalSpec?.refiladoCoilDiameter ? `${selectedOrder.technicalSpec.refiladoCoilDiameter} mm` : '-'} />
                       <DataPill label="Metros Refilado" value={selectedOrder.technicalSpec?.refiladoMeters != null ? `${selectedOrder.technicalSpec.refiladoMeters} m` : '-'} />
@@ -2473,9 +2487,13 @@ export const ProductionProcess: React.FC = () => {
                           <label className="label">Operario de Turno</label>
                           <select name="operatorId" value={stageData.operatorId} onChange={handleInputChange} className="input">
                             <option value="">Seleccionar operario...</option>
-                            {operators.map((op) => (
-                              <option key={op.id} value={op.id}>{op.firstName} {op.lastName}</option>
-                            ))}
+                            {operators
+                              .filter((op) => op.active || String(op.id) === String(stageData.operatorId))
+                              .map((op) => (
+                                <option key={op.id} value={op.id}>
+                                  {op.firstName} {op.lastName}{!op.active ? ' (Inactivo)' : ''}
+                                </option>
+                              ))}
                           </select>
                         </div>
                       </div>
@@ -2905,8 +2923,48 @@ export const ProductionProcess: React.FC = () => {
                               <input name="coilDiameter" value={stageData.coilDiameter} onChange={handleInputChange} type="number" step="any" min="0" className="input" placeholder="0" />
                             </div>
                             <div>
-                              <label className="label">Posición Taca (Der/Izq)</label>
-                              <input name="tacaDerIzq" value={stageData.tacaDerIzq} onChange={handleInputChange} type="text" className="input" placeholder="Ej: Derecha" />
+                              <fieldset className="technical-choice-group" data-testid="refilado-stage-taca-group">
+                                <legend className="label">Posición Taca (Der / Izq / Ambas)</legend>
+                                <div className="technical-choice-options">
+                                  {([
+                                    { field: 'tacaRight' as const, label: 'Derecha', val: 'Derecha' },
+                                    { field: 'tacaLeft' as const, label: 'Izquierda', val: 'Izquierda' }
+                                  ]).map(({ field, label, val }) => {
+                                    const selected = Boolean(stageData[field]);
+                                    return (
+                                      <label key={field} className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}>
+                                        <input
+                                          type="checkbox"
+                                          checked={selected}
+                                          onChange={() => {
+                                            setStageData((prev: any) => {
+                                              const nextRight = field === 'tacaRight' ? (prev.tacaRight ? '' : val) : prev.tacaRight;
+                                              const nextLeft = field === 'tacaLeft' ? (prev.tacaLeft ? '' : val) : prev.tacaLeft;
+                                              const summary = nextRight && nextLeft
+                                                ? 'Derecha e Izquierda'
+                                                : nextRight
+                                                  ? 'Derecha'
+                                                  : nextLeft
+                                                    ? 'Izquierda'
+                                                    : '';
+                                              return {
+                                                ...prev,
+                                                tacaRight: nextRight,
+                                                tacaLeft: nextLeft,
+                                                tacaDerIzq: summary
+                                              };
+                                            });
+                                          }}
+                                        />
+                                        <span className="technical-choice-indicator" aria-hidden="true">
+                                          {selected && '✓'}
+                                        </span>
+                                        <span>{label}</span>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              </fieldset>
                             </div>
                             <div>
                               <label className="label">Ancho Espira Final (mm)</label>
@@ -3348,9 +3406,13 @@ export const ProductionProcess: React.FC = () => {
                         <label className="label">Operario</label>
                         <select name="operatorId" value={timeLogData.operatorId} onChange={handleTimeLogChange} className="input">
                           <option value="">Seleccionar operario...</option>
-                          {operators.map((op) => (
-                            <option key={op.id} value={op.id}>{op.firstName} {op.lastName}</option>
-                          ))}
+                          {operators
+                            .filter((op) => op.active || String(op.id) === String(timeLogData.operatorId))
+                            .map((op) => (
+                              <option key={op.id} value={op.id}>
+                                {op.firstName} {op.lastName}{!op.active ? ' (Inactivo)' : ''}
+                              </option>
+                            ))}
                         </select>
                       </div>
                       <div>

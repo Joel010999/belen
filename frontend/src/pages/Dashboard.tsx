@@ -124,14 +124,14 @@ export const Dashboard: React.FC = () => {
           <Package size={20} color="var(--primary)" />
           Ordenes Recientes
         </h3>
-        <table style={{ width: '100%', minWidth: '600px', borderCollapse: 'collapse' }}>
+        <table className="dashboard-recent-table">
           <thead>
             <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-              <th style={{ padding: '0.75rem 0' }}>Orden</th>
-              <th>Cliente</th>
-              <th>Producto</th>
-              <th>Etapa</th>
-              <th>Estado Operativo</th>
+              <th style={{ padding: '0.75rem 0.5rem' }}>Orden</th>
+              <th style={{ padding: '0.75rem 0.5rem' }}>Cliente</th>
+              <th style={{ padding: '0.75rem 0.5rem' }}>Producto</th>
+              <th style={{ padding: '0.75rem 0.5rem' }}>Etapa</th>
+              <th style={{ padding: '0.75rem 0.5rem' }}>Estado Operativo</th>
             </tr>
           </thead>
           <tbody>
@@ -146,11 +146,11 @@ export const Dashboard: React.FC = () => {
                 }}
                 className="dashboard-recent-row"
               >
-                <td style={{ padding: '1rem 0', fontWeight: 700, color: 'var(--primary)' }}>{order.orderNumber}</td>
-                <td style={{ color: 'var(--text-muted)' }}>{order.client?.name}</td>
-                <td>{order.product?.name || order.products?.[0]?.product?.name || '-'}</td>
-                <td>{getStageLabel(order.currentStage)}</td>
-                <td>
+                <td data-label="Orden" style={{ padding: '1rem 0.5rem', fontWeight: 700, color: 'var(--primary)' }}>{order.orderNumber}</td>
+                <td data-label="Cliente" style={{ padding: '1rem 0.5rem', color: 'var(--text-muted)' }}>{order.client?.name}</td>
+                <td data-label="Producto" style={{ padding: '1rem 0.5rem' }}>{order.product?.name || order.products?.[0]?.product?.name || '-'}</td>
+                <td data-label="Etapa" style={{ padding: '1rem 0.5rem' }}>{getStageLabel(order.currentStage)}</td>
+                <td data-label="Estado Operativo" style={{ padding: '1rem 0.5rem' }}>
                   <span className="status-badge">{getOperationalStatusLabel(order.operationalStatus)}</span>
                 </td>
               </tr>

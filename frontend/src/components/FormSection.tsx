@@ -12,7 +12,7 @@ export const FormSection: React.FC<FormSectionProps> = ({ title, children, icon 
       marginBottom: '2rem', 
       padding: '2rem',
       position: 'relative',
-      overflow: 'hidden',
+      overflow: 'visible',
       borderLeft: '4px solid var(--primary)'
     }}>
       <div style={{ 

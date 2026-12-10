@@ -34,12 +34,13 @@ async function main() {
 
   // 2. Ensure basic operators exist
   const operators = [
-    { legajo: 'OP1', firstName: 'Tomás', lastName: 'Díaz', role: 'IMPRESION' },
-    { legajo: 'OP2', firstName: 'Emanuel', lastName: 'Melero', role: 'IMPRESION' },
-    { legajo: 'OP3', firstName: 'Franco', lastName: 'Borghi', role: 'IMPRESION' },
-    { legajo: 'OP4', firstName: 'Thiago', lastName: 'Ferreira', role: 'LAMINACION' },
-    { legajo: 'OP5', firstName: 'Franco', lastName: 'Castro', role: 'REFILADO' },
-    { legajo: 'OP6', firstName: 'Gervasio', lastName: 'López', role: 'CONFECCION' }
+    { legajo: 'OP1', firstName: 'Tomás', lastName: 'Díaz', role: 'IMPRESION', active: false },
+    { legajo: 'OP2', firstName: 'Emanuel', lastName: 'Melero', role: 'IMPRESION', active: true },
+    { legajo: 'OP3', firstName: 'Franco', lastName: 'Borghi', role: 'IMPRESION', active: true },
+    { legajo: 'OP4', firstName: 'Tiago', lastName: 'Ferreyra', role: 'LAMINACION', active: true },
+    { legajo: 'OP5', firstName: 'Franco', lastName: 'Castro', role: 'REFILADO', active: true },
+    { legajo: 'OP6', firstName: 'Gervasio', lastName: 'Ochoa', role: 'CONFECCION', active: true },
+    { legajo: 'OP7', firstName: 'Emanuel', lastName: 'Ferreyra', role: 'IMPRESION', active: true }
   ];
 
   for (const o of operators) {

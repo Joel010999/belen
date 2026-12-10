@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown } from 'lucide-react';
 
 interface Option {
@@ -28,19 +29,47 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 240 });
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const selectedOption = options.find(o => String(o.id) === String(value));
 
+  const updateMenuPosition = useCallback(() => {
+    if (!wrapperRef.current) return;
+    const rect = wrapperRef.current.getBoundingClientRect();
+    const width = Math.min(rect.width, window.innerWidth - 16);
+    const estimatedHeight = Math.min(300, menuRef.current?.offsetHeight || 280);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top = spaceBelow < estimatedHeight + 12 && rect.top > spaceBelow
+      ? Math.max(8, rect.top - estimatedHeight - 6)
+      : Math.min(window.innerHeight - estimatedHeight - 8, rect.bottom + 6);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    setMenuPos({ top, left, width });
+  }, []);
+
   useEffect(() => {
+    if (!isOpen) return;
+    updateMenuPosition();
     function handleClickOutside(event: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [wrapperRef]);
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [isOpen, updateMenuPosition]);
 
   const filteredOptions = options.filter(o => 
     o.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -66,16 +95,15 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         <ChevronDown size={18} style={{ opacity: 0.5, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
       </div>
 
-      {isOpen && (
-        <div className="card" style={{ 
-          position: 'absolute', 
-          top: '100%', 
-          left: 0, 
-          right: 0, 
-          zIndex: 1000, 
-          marginTop: '0.5rem', 
+      {isOpen && typeof document !== 'undefined' && createPortal(
+        <div ref={menuRef} className="card" style={{ 
+          position: 'fixed', 
+          top: `${menuPos.top}px`, 
+          left: `${menuPos.left}px`, 
+          width: `${menuPos.width}px`,
+          zIndex: 2200, 
           padding: '0.5rem',
-          boxShadow: '0 10px 25px -5px rgba(0,0,0,0.5)',
+          boxShadow: '0 20px 42px rgba(0,0,0,0.65)',
           maxHeight: '300px',
           overflowY: 'auto'
         }}>
@@ -131,7 +159,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {/* Hidden input for form requirement */}
       <input type="hidden" name={name} value={value} required={required} />

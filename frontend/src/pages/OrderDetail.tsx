@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link } from 'react-router-dom';
+import { formatTacaSelection } from '../utils/technicalFormat';
 import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -244,7 +246,7 @@ export const OrderDetail: React.FC = () => {
           copy.value = order.technicalSpec.refiladoExitSense;
         }
         if (copy.controlName === 'Taca der-izq') {
-          const taca = order?.technicalSpec?.refiladoTacaRight || order?.technicalSpec?.refiladoTacaLeft;
+          const taca = formatTacaSelection(order?.technicalSpec?.refiladoTacaRight, order?.technicalSpec?.refiladoTacaLeft, '');
           if (taca) copy.value = taca;
         }
         if (copy.controlName === 'Ancho espira' && order?.technicalSpec?.refiladoAnchoEspira) {
@@ -600,9 +602,12 @@ export const OrderDetail: React.FC = () => {
             <DataField label="Metros Previstos" value={order?.technicalSpec?.meters ? `${order.technicalSpec.meters} m` : '-'} />
             <DataField label="Impresión en" value={order?.technicalSpec?.tube} />
             <DataField label="Tipo Impresion" value={order?.technicalSpec?.printingType} />
+            <DataField label="Sentido salida impresion" value={order?.technicalSpec?.printingExitSense} />
             <DataField label="Diametro bobina impresion" value={order?.technicalSpec?.printingCoilDiameter ? `${order.technicalSpec.printingCoilDiameter} mm` : '-'} />
+            <DataField label="Trabajo terminado en Refiladora" value={order?.technicalSpec?.printingRefiladoFinished || 'Sin definir'} />
             <DataField label="Pie" value={order?.technicalSpec?.pie ? 'Marcado' : 'Sin marcar'} />
             <DataField label="Cabeza" value={order?.technicalSpec?.cabeza ? 'Marcado' : 'Sin marcar'} />
+            <DataField label="Taca Impresion" value={formatTacaSelection(order?.technicalSpec?.tacaRight, order?.technicalSpec?.tacaLeft, 'Sin marcar')} />
             <DataField label="Taca Derecha" value={order?.technicalSpec?.tacaRight ? 'Marcado' : 'Sin marcar'} />
             <DataField label="Taca Izquierda" value={order?.technicalSpec?.tacaLeft ? 'Marcado' : 'Sin marcar'} />
             <DataField label="Clise Centrado" value={order?.technicalSpec?.clisheAlignment} />
@@ -612,6 +617,7 @@ export const OrderDetail: React.FC = () => {
                 <DataField label="Sentido salida" value={order?.technicalSpec?.refiladoExitSense} />
                 <DataField label="De pie" value={order?.technicalSpec?.refiladoDePie ? 'Si' : 'No'} />
                 <DataField label="De cabeza" value={order?.technicalSpec?.refiladoDeCabeza ? 'Si' : 'No'} />
+                <DataField label="Taca Refiladora" value={formatTacaSelection(order?.technicalSpec?.refiladoTacaRight, order?.technicalSpec?.refiladoTacaLeft, 'Sin marcar')} />
                 <DataField label="Taca derecha" value={order?.technicalSpec?.refiladoTacaRight} />
                 <DataField label="Taca izquierda" value={order?.technicalSpec?.refiladoTacaLeft} />
                 <DataField label="Ancho espira" value={order?.technicalSpec?.refiladoAnchoEspira != null ? `${order.technicalSpec.refiladoAnchoEspira} mm` : '-'} />
@@ -1252,17 +1258,68 @@ const DataField = ({ label, value }: { label: string, value: string }) => (
   </div>
 );
 
-const ModalShell = ({ title, children, onClose }: { title: string, children: React.ReactNode, onClose: () => void }) => (
-  <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(2, 6, 23, 0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1.5rem' }}>
-    <div className="card" style={{ width: 'min(860px, 100%)', maxHeight: '85vh', overflowY: 'auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>{title}</h3>
-        <button className="btn" onClick={onClose}>Cerrar</button>
+const ModalShell = ({ title, children, onClose }: { title: string, children: React.ReactNode, onClose: () => void }) => {
+  const modalContent = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(2, 6, 23, 0.82)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1400,
+        padding: '1rem',
+      }}
+    >
+      <div
+        className="card"
+        style={{
+          width: 'min(860px, 100%)',
+          maxHeight: '90vh',
+          display: 'flex',
+          flexDirection: 'column',
+          padding: 0,
+          overflow: 'hidden',
+          backgroundColor: 'var(--bg-card)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '1.15rem 1.5rem',
+            borderBottom: '1px solid var(--border)',
+            flexShrink: 0,
+          }}
+        >
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>{title}</h3>
+          <button
+            type="button"
+            className="btn"
+            onClick={onClose}
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.08)',
+              color: 'var(--text-main)',
+              border: '1px solid var(--border)',
+              fontWeight: 700,
+            }}
+          >
+            Cerrar
+          </button>
+        </div>
+        <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', flex: 1 }}>
+          {children}
+        </div>
       </div>
-      {children}
     </div>
-  </div>
-);
+  );
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
+};
 
 const StageCard = ({
   order,

@@ -245,6 +245,25 @@ const stripLeftoverObservationTag = (obs?: string | null): string => {
     .trim();
 };
 
+const normalizePrintingRefiladoFinished = (val: any): 'De pie' | 'De cabeza' | null => {
+  if (val === null || val === undefined) return null;
+  const trimmed = String(val).trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'de pie' || lower === 'de_pie' || lower === 'pie') return 'De pie';
+  if (lower === 'de cabeza' || lower === 'de_cabeza' || lower === 'cabeza') return 'De cabeza';
+  throw createHttpError('Trabajo terminado en Refiladora debe ser "De pie" o "De cabeza".', 400);
+};
+
+const composeTacaDerIzq = (tacaRight?: string | null, tacaLeft?: string | null, explicit?: string | null): string | null => {
+  const hasRight = Boolean(tacaRight && String(tacaRight).trim());
+  const hasLeft = Boolean(tacaLeft && String(tacaLeft).trim());
+  if (hasRight && hasLeft) return 'Derecha e Izquierda';
+  if (hasRight) return 'Derecha';
+  if (hasLeft) return 'Izquierda';
+  return normalizeQtyText(explicit);
+};
+
 const parseAndValidateInkUsages = (rawInks: any[] = []) => {
   const normalized: Array<{
     brand: string;
@@ -678,19 +697,21 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
       });
     }
 
-    // 4. Create the technical specification linked to the order
+    // 4. Create the technical specification linked to the order (Impresión y Refiladora independientes)
     if (technicalSpec) {
       const pieFlag = normalizeStringFlag(technicalSpec.pie);
       const cabezaFlag = normalizeStringFlag(technicalSpec.cabeza);
       const tacaRightFlag = normalizeStringFlag(technicalSpec.tacaRight);
       const tacaLeftFlag = normalizeStringFlag(technicalSpec.tacaLeft);
-      const derivedExitSense = pieFlag ? 'De pie' : cabezaFlag ? 'De cabeza' : null;
-      const refiladoExitSense = technicalSpec.refiladoExitSense || derivedExitSense;
-      const printingExitSense = technicalSpec.printingExitSense || derivedExitSense;
-      const refiladoDePie = technicalSpec.refiladoDePie !== undefined ? Boolean(technicalSpec.refiladoDePie) : Boolean(pieFlag);
-      const refiladoDeCabeza = technicalSpec.refiladoDeCabeza !== undefined ? Boolean(technicalSpec.refiladoDeCabeza) : Boolean(cabezaFlag);
-      const refiladoTacaRight = technicalSpec.refiladoTacaRight || (tacaRightFlag ? 'Derecha' : null);
-      const refiladoTacaLeft = technicalSpec.refiladoTacaLeft || (tacaLeftFlag ? 'Izquierda' : null);
+      const printingExitSense = normalizeQtyText(technicalSpec.printingExitSense);
+      const printingRefiladoFinished = normalizePrintingRefiladoFinished(technicalSpec.printingRefiladoFinished);
+      const refiladoExitSense = normalizeQtyText(technicalSpec.refiladoExitSense);
+      const refiladoDePie =
+        technicalSpec.refiladoDePie === true ? true : technicalSpec.refiladoDePie === false ? false : null;
+      const refiladoDeCabeza =
+        technicalSpec.refiladoDeCabeza === true ? true : technicalSpec.refiladoDeCabeza === false ? false : null;
+      const refiladoTacaRight = normalizeStringFlag(technicalSpec.refiladoTacaRight);
+      const refiladoTacaLeft = normalizeStringFlag(technicalSpec.refiladoTacaLeft);
 
       await tx.technicalSpec.create({
         data: {
@@ -707,6 +728,7 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
           printingType: technicalSpec.printingType || null,
           printingExitSense,
           printingCoilDiameter: parseSafeFloat(technicalSpec.printingCoilDiameter),
+          printingRefiladoFinished,
           tacaRight: tacaRightFlag,
           tacaLeft: tacaLeftFlag,
           clisheAlignment: technicalSpec.clisheAlignment || null,
@@ -1421,10 +1443,18 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
         ? explicitCoilCount
         : (hasOutputBobbinsPayload && validatedOutputBobbins.length > 0 ? validatedOutputBobbins.length : null);
 
+      const normalizedRefTacaRight = normalizeStringFlag(specificData.tacaRight);
+      const normalizedRefTacaLeft = normalizeStringFlag(specificData.tacaLeft);
+      const resolvedTacaDerIzq = composeTacaDerIzq(
+        normalizedRefTacaRight,
+        normalizedRefTacaLeft,
+        specificData.tacaDerIzq
+      );
+
       const refiladoPayload: any = {
         exitSense: specificData.exitSense,
-        tacaRight: specificData.tacaRight,
-        tacaLeft: specificData.tacaLeft,
+        tacaRight: normalizedRefTacaRight,
+        tacaLeft: normalizedRefTacaLeft,
         dePie: typeof specificData.dePie === 'boolean' ? specificData.dePie : null,
         deCabeza: typeof specificData.deCabeza === 'boolean' ? specificData.deCabeza : null,
         deTripa: typeof specificData.deTripa === 'boolean' ? specificData.deTripa : undefined,
@@ -1433,7 +1463,7 @@ export const createProcess = async (processData: any, actor?: ActorContext) => {
         processedMeters: specificData.processedMeters ? parseFloat(specificData.processedMeters) : null,
         coilCount: resolvedCoilCount,
         controlName: specificData.controlName,
-        tacaDerIzq: specificData.tacaDerIzq,
+        tacaDerIzq: resolvedTacaDerIzq,
         finalAnchoEspira: specificData.finalAnchoEspira ? parseFloat(specificData.finalAnchoEspira) : null,
         finalExitSense: specificData.finalExitSense,
         bobbinCountName: specificData.bobbinCountName,
@@ -2488,6 +2518,9 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
     'Tipo Impresión',
     'Impresion - Sentido Salida Admin',
     'Impresion - Diametro Bobina Admin',
+    'Impresion - Taca Derecha Admin',
+    'Impresion - Taca Izquierda Admin',
+    'Impresion - Trabajo Terminado en Refiladora',
     'Códigos Insumos',
     'Cantidades Insumos',
     'Costo Insumos USD',
@@ -2676,6 +2709,9 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
       o.technicalSpec?.printingType || '',
       o.technicalSpec?.printingExitSense || '-',
       o.technicalSpec?.printingCoilDiameter ?? '-',
+      o.technicalSpec?.tacaRight || '-',
+      o.technicalSpec?.tacaLeft || '-',
+      o.technicalSpec?.printingRefiladoFinished || '-',
       codigosInsumos || '-',
       cantidadesInsumos || '-',
       costoInsumosUsd || '-',
@@ -2996,13 +3032,15 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
       const cabezaFlag = normalizeStringFlag(technicalSpec.cabeza);
       const tacaRightFlag = normalizeStringFlag(technicalSpec.tacaRight);
       const tacaLeftFlag = normalizeStringFlag(technicalSpec.tacaLeft);
-      const derivedExitSense = pieFlag ? 'De pie' : cabezaFlag ? 'De cabeza' : null;
-      const refiladoExitSense = technicalSpec.refiladoExitSense || derivedExitSense;
-      const printingExitSense = technicalSpec.printingExitSense || derivedExitSense;
-      const refiladoDePie = technicalSpec.refiladoDePie !== undefined ? Boolean(technicalSpec.refiladoDePie) : Boolean(pieFlag);
-      const refiladoDeCabeza = technicalSpec.refiladoDeCabeza !== undefined ? Boolean(technicalSpec.refiladoDeCabeza) : Boolean(cabezaFlag);
-      const refiladoTacaRight = technicalSpec.refiladoTacaRight || (tacaRightFlag ? 'Derecha' : null);
-      const refiladoTacaLeft = technicalSpec.refiladoTacaLeft || (tacaLeftFlag ? 'Izquierda' : null);
+      const printingExitSense = normalizeQtyText(technicalSpec.printingExitSense);
+      const printingRefiladoFinished = normalizePrintingRefiladoFinished(technicalSpec.printingRefiladoFinished);
+      const refiladoExitSense = normalizeQtyText(technicalSpec.refiladoExitSense);
+      const refiladoDePie =
+        technicalSpec.refiladoDePie === true ? true : technicalSpec.refiladoDePie === false ? false : null;
+      const refiladoDeCabeza =
+        technicalSpec.refiladoDeCabeza === true ? true : technicalSpec.refiladoDeCabeza === false ? false : null;
+      const refiladoTacaRight = normalizeStringFlag(technicalSpec.refiladoTacaRight);
+      const refiladoTacaLeft = normalizeStringFlag(technicalSpec.refiladoTacaLeft);
 
       await tx.technicalSpec.upsert({
         where: { orderId: id },
@@ -3019,6 +3057,7 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
           printingType: technicalSpec.printingType || null,
           printingExitSense,
           printingCoilDiameter: parseSafeFloat(technicalSpec.printingCoilDiameter),
+          printingRefiladoFinished,
           tacaRight: tacaRightFlag,
           tacaLeft: tacaLeftFlag,
           clisheAlignment: technicalSpec.clisheAlignment || null,
@@ -3055,6 +3094,7 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
           printingType: technicalSpec.printingType || null,
           printingExitSense,
           printingCoilDiameter: parseSafeFloat(technicalSpec.printingCoilDiameter),
+          printingRefiladoFinished,
           tacaRight: tacaRightFlag,
           tacaLeft: tacaLeftFlag,
           clisheAlignment: technicalSpec.clisheAlignment || null,

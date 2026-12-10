@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock } from 'lucide-react';
 import { isValidTime24h } from '../utils/dateTime';
 
@@ -32,9 +33,31 @@ export const TimeInput24h: React.FC<TimeInput24hProps> = ({
 }) => {
   const [text, setText] = useState<string>(value || '');
   const [open, setOpen] = useState(false);
-  const [alignRight, setAlignRight] = useState(false);
+  const [popupPos, setPopupPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 216 });
   const containerRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const updatePopupPosition = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const width = Math.min(216, Math.max(190, window.innerWidth - 16));
+    const estimatedHeight = popupRef.current?.offsetHeight || 256;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    let top = rect.bottom + 6;
+    if (spaceBelow < estimatedHeight + 12 && spaceAbove > spaceBelow) {
+      top = Math.max(8, rect.top - estimatedHeight - 6);
+    } else if (top + estimatedHeight > window.innerHeight - 8) {
+      top = Math.max(8, window.innerHeight - estimatedHeight - 8);
+    }
+    let left = rect.left;
+    if (left + width > window.innerWidth - 8) {
+      left = Math.max(8, rect.right - width);
+    }
+    if (left < 8) left = 8;
+    setPopupPos({ top, left, width });
+  }, []);
 
   useEffect(() => {
     setText(value || '');
@@ -42,8 +65,15 @@ export const TimeInput24h: React.FC<TimeInput24hProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    updatePopupPosition();
+    const rafId = window.requestAnimationFrame(updatePopupPosition);
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!popupRef.current || !popupRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
@@ -52,11 +82,16 @@ export const TimeInput24h: React.FC<TimeInput24hProps> = ({
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
+    window.addEventListener('resize', updatePopupPosition);
+    window.addEventListener('scroll', updatePopupPosition, true);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('resize', updatePopupPosition);
+      window.removeEventListener('scroll', updatePopupPosition, true);
     };
-  }, [open]);
+  }, [open, updatePopupPosition]);
 
   const syncValidity = (val: string) => {
     if (!inputRef.current) return;
@@ -159,9 +194,8 @@ export const TimeInput24h: React.FC<TimeInput24hProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => {
-          if (!open && containerRef.current) {
-            const rect = containerRef.current.getBoundingClientRect();
-            setAlignRight(rect.left + 224 > window.innerWidth);
+          if (!open) {
+            updatePopupPosition();
           }
           setOpen((prev) => !prev);
         }}
@@ -185,23 +219,23 @@ export const TimeInput24h: React.FC<TimeInput24hProps> = ({
         <Clock size={16} />
       </button>
 
-      {open && !disabled && (
+      {open && !disabled && typeof document !== 'undefined' && createPortal(
         <div
+          ref={popupRef}
           role="dialog"
           aria-label="Selector de hora 24 horas"
           style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: alignRight ? 'auto' : 0,
-            right: alignRight ? 0 : 'auto',
-            zIndex: 1200,
-            width: '216px',
-            maxWidth: 'min(216px, 85vw)',
+            position: 'fixed',
+            top: `${popupPos.top}px`,
+            left: `${popupPos.left}px`,
+            zIndex: 2200,
+            width: `${popupPos.width}px`,
+            maxWidth: 'calc(100vw - 16px)',
             backgroundColor: '#0f172a',
             border: '1px solid var(--border)',
             borderRadius: '10px',
             padding: '0.65rem',
-            boxShadow: '0 16px 32px rgba(0, 0, 0, 0.55)',
+            boxShadow: '0 20px 42px rgba(0, 0, 0, 0.65)',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
@@ -266,7 +300,8 @@ export const TimeInput24h: React.FC<TimeInput24hProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -36,7 +36,7 @@ export const CostDashboard: React.FC = () => {
   }).format(value || 0);
 
   return (
-    <div className="fade-in" style={{ padding: '2rem', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="fade-in" style={{ maxWidth: '1400px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
         <div>
           <h1 style={{ fontSize: '2rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -71,7 +71,7 @@ export const CostDashboard: React.FC = () => {
         </div>
       </div>
 
-      <div className="glass-panel" style={{ overflowX: 'auto' }}>
+      <div className="glass-panel table-responsive" style={{ padding: 0, overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '3rem', textAlign: 'center' }}>Calculando rentabilidad...</div>
         ) : (
@@ -90,13 +90,13 @@ export const CostDashboard: React.FC = () => {
             <tbody>
               {stats.map((stat, idx) => (
                 <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td style={{ padding: '1rem', fontWeight: 'bold' }}>{stat.orderNumber}</td>
-                  <td style={{ padding: '1rem' }}>{format(new Date(stat.date), "dd/MM/yyyy")}</td>
-                  <td style={{ padding: '1rem' }}>{stat.status}</td>
-                  <td style={{ padding: '1rem' }}>{stat.plannedKg.toFixed(2)} kg</td>
-                  <td style={{ padding: '1rem' }}>{stat.realKg.toFixed(2)} kg</td>
-                  <td style={{ padding: '1rem', fontWeight: 700, color: '#10b981' }}>{formatCurrency(stat.totalCostArs || 0, 'ARS')}</td>
-                  <td style={{ padding: '1rem' }}>
+                  <td data-label="Orden" style={{ padding: '0.85rem 1rem', fontWeight: 'bold' }}>{stat.orderNumber}</td>
+                  <td data-label="Fecha" style={{ padding: '0.85rem 1rem' }}>{format(new Date(stat.date), "dd/MM/yyyy")}</td>
+                  <td data-label="Estado" style={{ padding: '0.85rem 1rem' }}>{stat.status}</td>
+                  <td data-label="Planificado" style={{ padding: '0.85rem 1rem' }}>{stat.plannedKg.toFixed(2)} kg</td>
+                  <td data-label="Consumido" style={{ padding: '0.85rem 1rem' }}>{stat.realKg.toFixed(2)} kg</td>
+                  <td data-label="Costo ARS" style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#10b981' }}>{formatCurrency(stat.totalCostArs || 0, 'ARS')}</td>
+                  <td data-label="Diferencia" style={{ padding: '0.85rem 1rem' }}>
                     {stat.differencePercent === null ? (
                       <span style={{
                         padding: '0.25rem 0.5rem',

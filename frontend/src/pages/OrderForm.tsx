@@ -5,6 +5,7 @@ import api from '../services/api';
 import { FormSection } from '../components/FormSection';
 import { DateInputAR } from '../components/DateInputAR';
 import { useAuth } from '../hooks/useAuth';
+import { LAMINA_MATERIAL_SUGGESTIONS, MATERIAL_TYPE_OPTIONS } from '../utils/technicalFormat';
 
 const WORK_TYPE_OPTIONS = [
   'LAMINA',
@@ -56,6 +57,7 @@ export const OrderForm: React.FC = () => {
       printingType: 'Directa',
       printingExitSense: '',
       printingCoilDiameter: '',
+      printingRefiladoFinished: '',
       tacaRight: '',
       tacaLeft: '',
       clisheAlignment: '',
@@ -96,15 +98,24 @@ export const OrderForm: React.FC = () => {
         setClients(clientsRes.data);
         setProducts(productsRes.data);
         setMachines(machinesRes.data);
-        setOperatorsList(operatorsRes.data.filter((op: any) => op.active));
+        const allOperators = Array.isArray(operatorsRes.data) ? operatorsRes.data : [];
+        let visibleOperators = allOperators.filter((op: any) => op.active);
 
         if (isEditing) {
           const orderRes = await api.get(`/orders/${id}`);
           const order = orderRes.data;
 
           if (order.operators && order.operators.length > 0) {
-            setSelectedOperatorIds(order.operators.map((o: any) => o.operatorId.toString()));
+            const assignedIds = order.operators.map((o: any) => o.operatorId.toString());
+            setSelectedOperatorIds(assignedIds);
+            const inactiveAssigned = allOperators.filter(
+              (op: any) => !op.active && assignedIds.includes(op.id.toString())
+            );
+            if (inactiveAssigned.length > 0) {
+              visibleOperators = [...visibleOperators, ...inactiveAssigned];
+            }
           }
+          setOperatorsList(visibleOperators);
 
           setFormData({
             orderNumber: order.orderNumber,
@@ -132,21 +143,22 @@ export const OrderForm: React.FC = () => {
               meters: order.technicalSpec?.meters?.toString() || order.plannedQty?.toString() || '',
               tube: order.technicalSpec?.tube || '',
               colorCount: order.technicalSpec?.colorCount?.toString() || '0',
-              pie: order.technicalSpec?.pie || (order.technicalSpec?.refiladoDePie || order.technicalSpec?.printingExitSense?.toLowerCase().includes('pie') ? 'X' : ''),
-              cabeza: order.technicalSpec?.cabeza || (order.technicalSpec?.refiladoDeCabeza || order.technicalSpec?.printingExitSense?.toLowerCase().includes('cabeza') ? 'X' : ''),
+              pie: order.technicalSpec?.pie || '',
+              cabeza: order.technicalSpec?.cabeza || '',
               designName: order.technicalSpec?.designName || '',
               printingType: order.technicalSpec?.printingType || 'Directa',
-              printingExitSense: order.technicalSpec?.printingExitSense || (order.technicalSpec?.pie ? 'De pie' : order.technicalSpec?.cabeza ? 'De cabeza' : ''),
+              printingExitSense: order.technicalSpec?.printingExitSense || '',
               printingCoilDiameter: order.technicalSpec?.printingCoilDiameter?.toString() || '',
-              tacaRight: order.technicalSpec?.tacaRight || (order.technicalSpec?.refiladoTacaRight ? 'X' : ''),
-              tacaLeft: order.technicalSpec?.tacaLeft || (order.technicalSpec?.refiladoTacaLeft ? 'X' : ''),
+              printingRefiladoFinished: order.technicalSpec?.printingRefiladoFinished || '',
+              tacaRight: order.technicalSpec?.tacaRight || '',
+              tacaLeft: order.technicalSpec?.tacaLeft || '',
               clisheAlignment: order.technicalSpec?.clisheAlignment || '',
               techObservations: order.technicalSpec?.techObservations || '',
-              refiladoExitSense: order.technicalSpec?.refiladoExitSense || (order.technicalSpec?.pie ? 'De pie' : order.technicalSpec?.cabeza ? 'De cabeza' : ''),
-              refiladoDePie: Boolean(order.technicalSpec?.refiladoDePie || order.technicalSpec?.pie),
-              refiladoDeCabeza: Boolean(order.technicalSpec?.refiladoDeCabeza || order.technicalSpec?.cabeza),
-              refiladoTacaRight: order.technicalSpec?.refiladoTacaRight || (order.technicalSpec?.tacaRight ? 'Derecha' : ''),
-              refiladoTacaLeft: order.technicalSpec?.refiladoTacaLeft || (order.technicalSpec?.tacaLeft ? 'Izquierda' : ''),
+              refiladoExitSense: order.technicalSpec?.refiladoExitSense || '',
+              refiladoDePie: Boolean(order.technicalSpec?.refiladoDePie),
+              refiladoDeCabeza: Boolean(order.technicalSpec?.refiladoDeCabeza),
+              refiladoTacaRight: order.technicalSpec?.refiladoTacaRight || '',
+              refiladoTacaLeft: order.technicalSpec?.refiladoTacaLeft || '',
               refiladoAnchoEspira: order.technicalSpec?.refiladoAnchoEspira?.toString() || '',
               refiladoCoilDiameter: order.technicalSpec?.refiladoCoilDiameter?.toString() || '',
               refiladoMeters: order.technicalSpec?.refiladoMeters?.toString() || '',
@@ -173,6 +185,8 @@ export const OrderForm: React.FC = () => {
                   }))
               : [{ sequence: 1, colorName: '', formula: '', lotNumber: '', changesToConsider: '' }]
           });
+        } else {
+          setOperatorsList(visibleOperators);
         }
       } catch (err) {
         console.error('Error fetching data:', err);
@@ -182,46 +196,6 @@ export const OrderForm: React.FC = () => {
 
     fetchData();
   }, [id, isEditing, user?.id]);
-
-  useEffect(() => {
-    setFormData(prev => {
-      const refiladoDePie = Boolean(prev.technicalSpec.pie);
-      const refiladoDeCabeza = Boolean(prev.technicalSpec.cabeza);
-      const exitSense = refiladoDePie ? 'De pie' : refiladoDeCabeza ? 'De cabeza' : '';
-      const refiladoExitSense = exitSense;
-      const printingExitSense = exitSense;
-      const refiladoTacaRight = prev.technicalSpec.tacaRight ? 'Derecha' : '';
-      const refiladoTacaLeft = prev.technicalSpec.tacaLeft ? 'Izquierda' : '';
-
-      if (
-        prev.technicalSpec.refiladoDePie === refiladoDePie &&
-        prev.technicalSpec.refiladoDeCabeza === refiladoDeCabeza &&
-        prev.technicalSpec.refiladoExitSense === refiladoExitSense &&
-        prev.technicalSpec.printingExitSense === printingExitSense &&
-        prev.technicalSpec.refiladoTacaRight === refiladoTacaRight &&
-        prev.technicalSpec.refiladoTacaLeft === refiladoTacaLeft
-      ) {
-        return prev;
-      }
-      return {
-        ...prev,
-        technicalSpec: {
-          ...prev.technicalSpec,
-          refiladoDePie,
-          refiladoDeCabeza,
-          refiladoExitSense,
-          printingExitSense,
-          refiladoTacaRight,
-          refiladoTacaLeft
-        }
-      };
-    });
-  }, [
-    formData.technicalSpec.pie,
-    formData.technicalSpec.cabeza,
-    formData.technicalSpec.tacaRight,
-    formData.technicalSpec.tacaLeft
-  ]);
 
   const [clientTechnicalSheet, setClientTechnicalSheet] = useState('');
   const [loadingSheet, setLoadingSheet] = useState(false);
@@ -382,8 +356,8 @@ export const OrderForm: React.FC = () => {
   };
 
   const toggleExclusiveTechnicalMark = (
-    field: 'pie' | 'cabeza' | 'tacaRight' | 'tacaLeft',
-    oppositeField: 'pie' | 'cabeza' | 'tacaRight' | 'tacaLeft'
+    field: 'pie' | 'cabeza',
+    oppositeField: 'pie' | 'cabeza'
   ) => {
     setFormData((prev) => {
       const isSelected = Boolean(prev.technicalSpec[field]);
@@ -394,6 +368,47 @@ export const OrderForm: React.FC = () => {
           ...prev.technicalSpec,
           [field]: isSelected ? '' : 'X',
           [oppositeField]: ''
+        }
+      };
+    });
+  };
+
+  const toggleIndependentTaca = (
+    field: 'tacaRight' | 'tacaLeft' | 'refiladoTacaRight' | 'refiladoTacaLeft',
+    markedValue: string
+  ) => {
+    setFormData((prev) => {
+      const isSelected = Boolean(prev.technicalSpec[field]);
+      return {
+        ...prev,
+        technicalSpec: {
+          ...prev.technicalSpec,
+          [field]: isSelected ? '' : markedValue
+        }
+      };
+    });
+  };
+
+  const togglePrintingRefiladoFinished = (choice: 'De pie' | 'De cabeza') => {
+    setFormData((prev) => ({
+      ...prev,
+      technicalSpec: {
+        ...prev.technicalSpec,
+        printingRefiladoFinished: prev.technicalSpec.printingRefiladoFinished === choice ? '' : choice
+      }
+    }));
+  };
+
+  const toggleRefiladoPosition = (choice: 'refiladoDePie' | 'refiladoDeCabeza') => {
+    const opposite = choice === 'refiladoDePie' ? 'refiladoDeCabeza' : 'refiladoDePie';
+    setFormData((prev) => {
+      const nextVal = !prev.technicalSpec[choice];
+      return {
+        ...prev,
+        technicalSpec: {
+          ...prev.technicalSpec,
+          [choice]: nextVal,
+          [opposite]: false
         }
       };
     });
@@ -540,7 +555,7 @@ export const OrderForm: React.FC = () => {
                   }}
                 >
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: isSelected ? '#60a5fa' : '#64748b' }}></span>
-                  {fullName} {op.role ? `(${op.role})` : ''}
+                  {fullName} {op.role ? `(${op.role})` : ''}{!op.active ? ' [Inactivo]' : ''}
                 </button>
               );
             })}
@@ -668,15 +683,18 @@ export const OrderForm: React.FC = () => {
               <div>
                 <label className="label">Tipo de material</label>
                 <select
+                  data-testid={`product-material-type-${index}`}
                   value={productRow.materialType || ''}
                   onChange={(e) => handleProductChange(index, 'materialType', e.target.value)}
                   className="input"
                 >
                   <option value="">Sin especificar</option>
-                  <option value="Cristal">Cristal</option>
-                  <option value="Metalizado">Metalizado</option>
-                  <option value="Perlado">Perlado</option>
-                  <option value="Mate">Mate</option>
+                  {MATERIAL_TYPE_OPTIONS.map((mat) => (
+                    <option key={mat} value={mat}>{mat}</option>
+                  ))}
+                  {productRow.materialType && !(MATERIAL_TYPE_OPTIONS as readonly string[]).includes(productRow.materialType) && (
+                    <option value={productRow.materialType}>{productRow.materialType}</option>
+                  )}
                 </select>
               </div>
               {formData.products.length > 1 && (
@@ -730,20 +748,36 @@ export const OrderForm: React.FC = () => {
         </div>
         <div>
           <label className="label">Lamina / Material</label>
-          <input name="technicalSpec.lamina" value={formData.technicalSpec.lamina} onChange={handleInputChange} type="text" className="input" placeholder="Ej: Polipropileno" />
+          <input
+            name="technicalSpec.lamina"
+            list="lamina-material-options"
+            value={formData.technicalSpec.lamina}
+            onChange={handleInputChange}
+            type="text"
+            className="input"
+            placeholder="Ej: Polipropileno, BOPP, COEX"
+          />
+          <datalist id="lamina-material-options">
+            {LAMINA_MATERIAL_SUGGESTIONS.map((item) => (
+              <option key={item} value={item} />
+            ))}
+          </datalist>
         </div>
         <div>
           <label className="label">Tipo de Material</label>
           <select
+            data-testid="tech-material-type-select"
             value={formData.products[0]?.materialType || ''}
             onChange={(e) => handleProductChange(0, 'materialType', e.target.value)}
             className="input"
           >
             <option value="">Sin especificar</option>
-            <option value="Cristal">Cristal</option>
-            <option value="Metalizado">Metalizado</option>
-            <option value="Perlado">Perlado</option>
-            <option value="Mate">Mate</option>
+            {MATERIAL_TYPE_OPTIONS.map((mat) => (
+              <option key={mat} value={mat}>{mat}</option>
+            ))}
+            {formData.products[0]?.materialType && !(MATERIAL_TYPE_OPTIONS as readonly string[]).includes(formData.products[0].materialType) && (
+              <option value={formData.products[0].materialType}>{formData.products[0].materialType}</option>
+            )}
           </select>
         </div>
         <div>
@@ -774,93 +808,196 @@ export const OrderForm: React.FC = () => {
             </div>
           </fieldset>
         </div>
-        <div>
-          <label className="label">Tipo de Impresion</label>
-          <select name="technicalSpec.printingType" value={formData.technicalSpec.printingType} onChange={handleInputChange} className="input">
-            <option value="Directa">Directa</option>
-            <option value="Retroverso">Retroverso</option>
-          </select>
-        </div>
-        <div>
-          <label className="label">Diametro bobina impresion</label>
-          <input name="technicalSpec.printingCoilDiameter" value={formData.technicalSpec.printingCoilDiameter} onChange={handleInputChange} type="number" className="input" placeholder="0" />
-        </div>
-        <div>
-          <label className="label">Cantidad de Colores</label>
-          <input name="technicalSpec.colorCount" value={formData.technicalSpec.colorCount} onChange={handleInputChange} type="number" className="input" />
-        </div>
-        <div>
-          <fieldset className="technical-choice-group">
-            <legend className="label">Posición de impresión</legend>
-            <div className="technical-choice-options">
-              {([
-                { field: 'pie', label: 'Pie', oppositeField: 'cabeza' },
-                { field: 'cabeza', label: 'Cabeza', oppositeField: 'pie' }
-              ] as const).map(({ field, label, oppositeField }) => {
-                const selected = Boolean(formData.technicalSpec[field]);
-
-                return (
-                  <label key={field} className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={selected}
-                      onChange={() => toggleExclusiveTechnicalMark(field, oppositeField)}
-                    />
-                    <span className="technical-choice-indicator" aria-hidden="true">
-                      {selected && <Check size={14} strokeWidth={3} />}
-                    </span>
-                    <span>{label}</span>
-                  </label>
-                );
-              })}
+        <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
+          <h4 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.35rem' }}>Sector Impresión (independiente de Refiladora)</h4>
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+            Estos datos aplican exclusivamente al sector Impresión y no sobreescriben la configuración de Refiladora.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem' }}>
+            <div>
+              <label className="label">Tipo de Impresion</label>
+              <select name="technicalSpec.printingType" value={formData.technicalSpec.printingType} onChange={handleInputChange} className="input">
+                <option value="Directa">Directa</option>
+                <option value="Retroverso">Retroverso</option>
+              </select>
             </div>
-          </fieldset>
-        </div>
-        <div>
-          <fieldset className="technical-choice-group">
-            <legend className="label">Taca</legend>
-            <div className="technical-choice-options">
-              {([
-                { field: 'tacaRight', label: 'Derecha', oppositeField: 'tacaLeft' },
-                { field: 'tacaLeft', label: 'Izquierda', oppositeField: 'tacaRight' }
-              ] as const).map(({ field, label, oppositeField }) => {
-                const selected = Boolean(formData.technicalSpec[field]);
-
-                return (
-                  <label key={field} className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={selected}
-                      onChange={() => toggleExclusiveTechnicalMark(field, oppositeField)}
-                    />
-                    <span className="technical-choice-indicator" aria-hidden="true">
-                      {selected && <Check size={14} strokeWidth={3} />}
-                    </span>
-                    <span>{label}</span>
-                  </label>
-                );
-              })}
+            <div>
+              <label className="label">Sentido de salida (Impresión)</label>
+              <input
+                name="technicalSpec.printingExitSense"
+                data-testid="printing-exit-sense-input"
+                value={formData.technicalSpec.printingExitSense}
+                onChange={handleInputChange}
+                type="text"
+                className="input"
+                placeholder="Ej: De pie / Cliente hacia arriba"
+              />
             </div>
-          </fieldset>
-        </div>
-        <div>
-          <label className="label">Clise Centrado Izq / Der</label>
-          <input name="technicalSpec.clisheAlignment" value={formData.technicalSpec.clisheAlignment} onChange={handleInputChange} type="text" className="input" placeholder="Ej: Centrado" />
+            <div>
+              <label className="label">Diametro bobina impresion</label>
+              <input name="technicalSpec.printingCoilDiameter" value={formData.technicalSpec.printingCoilDiameter} onChange={handleInputChange} type="number" className="input" placeholder="0" />
+            </div>
+            <div>
+              <label className="label">Cantidad de Colores</label>
+              <input name="technicalSpec.colorCount" value={formData.technicalSpec.colorCount} onChange={handleInputChange} type="number" className="input" />
+            </div>
+            <div>
+              <fieldset className="technical-choice-group">
+                <legend className="label">Posición de impresión</legend>
+                <div className="technical-choice-options">
+                  {([
+                    { field: 'pie', label: 'Pie', oppositeField: 'cabeza' },
+                    { field: 'cabeza', label: 'Cabeza', oppositeField: 'pie' }
+                  ] as const).map(({ field, label, oppositeField }) => {
+                    const selected = Boolean(formData.technicalSpec[field]);
+
+                    return (
+                      <label key={field} className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleExclusiveTechnicalMark(field, oppositeField)}
+                        />
+                        <span className="technical-choice-indicator" aria-hidden="true">
+                          {selected && <Check size={14} strokeWidth={3} />}
+                        </span>
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+            <div>
+              <fieldset className="technical-choice-group" data-testid="printing-taca-group">
+                <legend className="label">Taca Impresión (Derecha / Izquierda / Ambas)</legend>
+                <div className="technical-choice-options">
+                  {([
+                    { field: 'tacaRight', label: 'Derecha', markedValue: 'X' },
+                    { field: 'tacaLeft', label: 'Izquierda', markedValue: 'X' }
+                  ] as const).map(({ field, label, markedValue }) => {
+                    const selected = Boolean(formData.technicalSpec[field]);
+
+                    return (
+                      <label key={field} data-testid={`printing-${field}-toggle`} className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleIndependentTaca(field, markedValue)}
+                        />
+                        <span className="technical-choice-indicator" aria-hidden="true">
+                          {selected && <Check size={14} strokeWidth={3} />}
+                        </span>
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+            <div>
+              <fieldset className="technical-choice-group" data-testid="printing-refilado-finished-group">
+                <legend className="label">Trabajo terminado en Refiladora</legend>
+                <div className="technical-choice-options">
+                  {(['De pie', 'De cabeza'] as const).map((choice) => {
+                    const selected = formData.technicalSpec.printingRefiladoFinished === choice;
+
+                    return (
+                      <label
+                        key={choice}
+                        data-testid={`printing-refilado-finished-${choice === 'De pie' ? 'pie' : 'cabeza'}`}
+                        className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => togglePrintingRefiladoFinished(choice)}
+                        />
+                        <span className="technical-choice-indicator" aria-hidden="true">
+                          {selected && <Check size={14} strokeWidth={3} />}
+                        </span>
+                        <span>{choice}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+            <div>
+              <label className="label">Clise Centrado Izq / Der</label>
+              <input name="technicalSpec.clisheAlignment" value={formData.technicalSpec.clisheAlignment} onChange={handleInputChange} type="text" className="input" placeholder="Ej: Centrado" />
+            </div>
+          </div>
         </div>
         <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
-          <h4 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.85rem' }}>Refiladora corte</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
+          <h4 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.35rem' }}>Refiladora corte (independiente de Impresión)</h4>
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+            Parámetros propios del sector Refiladora. Se guardan independientemente de los datos cargados en Impresión.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem' }}>
             <div>
-              <label className="label">Sentido de salida (Derivado)</label>
-              <input name="technicalSpec.refiladoExitSense" value={formData.technicalSpec.refiladoExitSense} type="text" className="input" readOnly style={{ backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)' }} />
+              <label className="label">Sentido de salida (Refiladora)</label>
+              <input
+                name="technicalSpec.refiladoExitSense"
+                data-testid="refilado-exit-sense-input"
+                value={formData.technicalSpec.refiladoExitSense}
+                onChange={handleInputChange}
+                type="text"
+                className="input"
+                placeholder="Ej: De pie / Bobinado exterior"
+              />
             </div>
             <div>
-              <label className="label">Taca derecha (Derivada)</label>
-              <input name="technicalSpec.refiladoTacaRight" value={formData.technicalSpec.refiladoTacaRight} type="text" className="input" readOnly style={{ backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)' }} />
+              <fieldset className="technical-choice-group" data-testid="refilado-position-group">
+                <legend className="label">Posición Refiladora</legend>
+                <div className="technical-choice-options">
+                  {([
+                    { field: 'refiladoDePie', label: 'De pie' },
+                    { field: 'refiladoDeCabeza', label: 'De cabeza' }
+                  ] as const).map(({ field, label }) => {
+                    const selected = Boolean(formData.technicalSpec[field]);
+                    return (
+                      <label key={field} data-testid={`refilado-${field}-toggle`} className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleRefiladoPosition(field)}
+                        />
+                        <span className="technical-choice-indicator" aria-hidden="true">
+                          {selected && <Check size={14} strokeWidth={3} />}
+                        </span>
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
             </div>
             <div>
-              <label className="label">Taca izquierda (Derivada)</label>
-              <input name="technicalSpec.refiladoTacaLeft" value={formData.technicalSpec.refiladoTacaLeft} type="text" className="input" readOnly style={{ backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)' }} />
+              <fieldset className="technical-choice-group" data-testid="refilado-taca-group">
+                <legend className="label">Taca Refiladora (Derecha / Izquierda / Ambas)</legend>
+                <div className="technical-choice-options">
+                  {([
+                    { field: 'refiladoTacaRight', label: 'Derecha', markedValue: 'Derecha' },
+                    { field: 'refiladoTacaLeft', label: 'Izquierda', markedValue: 'Izquierda' }
+                  ] as const).map(({ field, label, markedValue }) => {
+                    const selected = Boolean(formData.technicalSpec[field]);
+                    return (
+                      <label key={field} data-testid={`${field}-toggle`} className={`technical-choice${selected ? ' technical-choice-selected' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleIndependentTaca(field, markedValue)}
+                        />
+                        <span className="technical-choice-indicator" aria-hidden="true">
+                          {selected && <Check size={14} strokeWidth={3} />}
+                        </span>
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
             </div>
             <div>
               <label className="label">Ancho de espira</label>

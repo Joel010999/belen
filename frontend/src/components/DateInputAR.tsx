@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   getTodayLocalISO,
@@ -47,10 +48,32 @@ export const DateInputAR: React.FC<DateInputARProps> = ({
 }) => {
   const [displayText, setDisplayText] = useState<string>(() => isoToDisplayDateAR(value));
   const [open, setOpen] = useState(false);
-  const [alignRight, setAlignRight] = useState(false);
+  const [popupPos, setPopupPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 272 });
   const [view, setView] = useState(() => getInitialViewMonth(value));
   const containerRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const updatePopupPosition = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const width = Math.min(272, Math.max(240, window.innerWidth - 16));
+    const estimatedHeight = popupRef.current?.offsetHeight || 312;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    let top = rect.bottom + 6;
+    if (spaceBelow < estimatedHeight + 12 && spaceAbove > spaceBelow) {
+      top = Math.max(8, rect.top - estimatedHeight - 6);
+    } else if (top + estimatedHeight > window.innerHeight - 8) {
+      top = Math.max(8, window.innerHeight - estimatedHeight - 8);
+    }
+    let left = rect.left;
+    if (left + width > window.innerWidth - 8) {
+      left = Math.max(8, rect.right - width);
+    }
+    if (left < 8) left = 8;
+    setPopupPos({ top, left, width });
+  }, []);
 
   useEffect(() => {
     setDisplayText(isoToDisplayDateAR(value));
@@ -61,8 +84,15 @@ export const DateInputAR: React.FC<DateInputARProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    updatePopupPosition();
+    const rafId = window.requestAnimationFrame(updatePopupPosition);
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!popupRef.current || !popupRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
@@ -71,11 +101,16 @@ export const DateInputAR: React.FC<DateInputARProps> = ({
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
+    window.addEventListener('resize', updatePopupPosition);
+    window.addEventListener('scroll', updatePopupPosition, true);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('resize', updatePopupPosition);
+      window.removeEventListener('scroll', updatePopupPosition, true);
     };
-  }, [open]);
+  }, [open, updatePopupPosition]);
 
   const syncValidity = (text: string) => {
     if (!inputRef.current) return;
@@ -187,10 +222,7 @@ export const DateInputAR: React.FC<DateInputARProps> = ({
         onClick={() => {
           if (!open) {
             setView(getInitialViewMonth(value));
-            if (containerRef.current) {
-              const rect = containerRef.current.getBoundingClientRect();
-              setAlignRight(rect.left + 280 > window.innerWidth);
-            }
+            updatePopupPosition();
           }
           setOpen((prev) => !prev);
         }}
@@ -214,23 +246,23 @@ export const DateInputAR: React.FC<DateInputARProps> = ({
         <Calendar size={16} />
       </button>
 
-      {open && !disabled && (
+      {open && !disabled && typeof document !== 'undefined' && createPortal(
         <div
+          ref={popupRef}
           role="dialog"
           aria-label="Selector de fecha"
           style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: alignRight ? 'auto' : 0,
-            right: alignRight ? 0 : 'auto',
-            zIndex: 1200,
-            width: '272px',
-            maxWidth: 'min(272px, 90vw)',
+            position: 'fixed',
+            top: `${popupPos.top}px`,
+            left: `${popupPos.left}px`,
+            zIndex: 2200,
+            width: `${popupPos.width}px`,
+            maxWidth: 'calc(100vw - 16px)',
             backgroundColor: '#0f172a',
             border: '1px solid var(--border)',
             borderRadius: '10px',
             padding: '0.75rem',
-            boxShadow: '0 16px 32px rgba(0, 0, 0, 0.55)',
+            boxShadow: '0 20px 42px rgba(0, 0, 0, 0.65)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem', gap: '0.35rem' }}>
@@ -342,7 +374,8 @@ export const DateInputAR: React.FC<DateInputARProps> = ({
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

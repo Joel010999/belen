@@ -182,7 +182,7 @@ export const OrdersList: React.FC = () => {
       )}
 
       <div className="card" style={{ marginBottom: '1.5rem', padding: '1.5rem' }}>
-        <div className="grid-filter" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: '1rem' }}>
+        <div className="grid-filter" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
           <div style={{ position: 'relative' }}>
             <Search size={18} style={{ position: 'absolute', left: '15px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
@@ -215,7 +215,7 @@ export const OrdersList: React.FC = () => {
         </div>
       </div>
 
-      <div className="card table-responsive" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="card table-responsive" style={{ padding: 0, overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>Cargando ordenes...</div>
         ) : (

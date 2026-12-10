@@ -115,31 +115,31 @@ export const OperatorsAdmin: React.FC = () => {
         </div>
       )}
 
-      <div className="card table-responsive" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="card table-responsive" style={{ padding: 0, overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '3rem', textAlign: 'center' }}>Cargando operarios...</div>
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ textAlign: 'left', backgroundColor: 'rgba(255,255,255,0.02)', borderBottom: '2px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>
-                <th style={{ padding: '1.25rem 1.5rem' }}>Legajo</th>
-                <th>Nombre Completo</th>
-                <th>Especialidad / Rol</th>
-                <th>Estado</th>
-                <th style={{ paddingRight: '1.5rem', textAlign: 'right' }}>Acciones</th>
+                <th style={{ padding: '1rem 1.25rem' }}>Legajo</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Nombre Completo</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Especialidad / Rol</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Estado</th>
+                <th style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>Acciones</th>
               </tr>
             </thead>
             <tbody>
               {operators.map((op) => (
                 <tr key={op.id} style={{ borderBottom: '1px solid var(--border)', transition: 'background 0.2s', opacity: op.active ? 1 : 0.6 }}>
-                  <td style={{ padding: '1.25rem 1.5rem', fontWeight: 800, color: 'var(--primary)' }}>{op.legajo}</td>
-                  <td style={{ fontWeight: 600 }}>{op.lastName}, {op.firstName}</td>
-                  <td>
+                  <td data-label="Legajo" style={{ padding: '1rem 1.25rem', fontWeight: 800, color: 'var(--primary)' }}>{op.legajo}</td>
+                  <td data-label="Nombre Completo" style={{ padding: '1rem 0.75rem', fontWeight: 600 }}>{op.lastName}, {op.firstName}</td>
+                  <td data-label="Especialidad / Rol" style={{ padding: '1rem 0.75rem' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '0.25rem 0.6rem', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.05)' }}>
                       {op.role}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Estado" style={{ padding: '1rem 0.75rem' }}>
                     <span style={{
                       fontSize: '0.75rem',
                       fontWeight: 700,
@@ -151,7 +151,7 @@ export const OperatorsAdmin: React.FC = () => {
                       {op.active ? 'Activo' : 'Inactivo'}
                     </span>
                   </td>
-                  <td style={{ paddingRight: '1.5rem', textAlign: 'right' }}>
+                  <td data-label="Acciones" style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                       <button
                         onClick={() => handleOpenEdit(op)}

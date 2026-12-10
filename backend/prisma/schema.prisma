@@ -117,10 +117,11 @@ model TechnicalSpec {
   pie                  String?
   designName           String?
   cabeza               String?
-  printingType         String?
-  printingExitSense    String?
-  printingCoilDiameter Float?
-  tacaRight            String?
+  printingType             String?
+  printingExitSense        String?
+  printingCoilDiameter     Float?
+  printingRefiladoFinished String?
+  tacaRight                String?
   tacaLeft             String?
   clisheAlignment      String?
   techObservations     String?

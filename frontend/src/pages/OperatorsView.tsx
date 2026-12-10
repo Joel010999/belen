@@ -34,27 +34,27 @@ export const OperatorsView: React.FC = () => {
                 </button>
             </div>
 
-            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="card table-responsive" style={{ padding: 0, overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
                         <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-                            <th style={{ padding: '1.25rem' }}>Legajo</th>
-                            <th>Nombre Completo</th>
-                            <th>Rol</th>
-                            <th>Estado</th>
+                            <th style={{ padding: '1rem 1.25rem' }}>Legajo</th>
+                            <th style={{ padding: '1rem 0.75rem' }}>Nombre Completo</th>
+                            <th style={{ padding: '1rem 0.75rem' }}>Rol</th>
+                            <th style={{ padding: '1rem 0.75rem' }}>Estado</th>
                         </tr>
                     </thead>
                     <tbody>
                         {operators.map(o => (
                             <tr key={o.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                                <td style={{ padding: '1.25rem', fontWeight: 700 }}>#{o.legajo}</td>
-                                <td>{o.firstName} {o.lastName}</td>
-                                <td>
+                                <td data-label="Legajo" style={{ padding: '1rem 1.25rem', fontWeight: 700 }}>#{o.legajo}</td>
+                                <td data-label="Nombre Completo" style={{ padding: '1rem 0.75rem' }}>{o.firstName} {o.lastName}</td>
+                                <td data-label="Rol" style={{ padding: '1rem 0.75rem' }}>
                                     <span style={{ fontSize: '0.8rem', fontWeight: 600, padding: '0.2rem 0.5rem', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }}>
                                         {o.role}
                                     </span>
                                 </td>
-                                <td>
+                                <td data-label="Estado" style={{ padding: '1rem 0.75rem' }}>
                                     <span className={`status-badge status-${o.active ? 'cerrada' : 'cancelada'}`}>
                                         {o.active ? 'ACTIVO' : 'DE BAJA'}
                                     </span>

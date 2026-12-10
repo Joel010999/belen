@@ -64,17 +64,18 @@ async function runSeed() {
   // 2. OPERARIOS
   console.log('👷 2. Creando operarios de planta...');
   const operatorsData = [
-    { legajo: 'OP1', firstName: 'Tomás', lastName: 'Díaz', role: 'IMPRESION' },
-    { legajo: 'OP2', firstName: 'Emanuel', lastName: 'Melero', role: 'IMPRESION' },
-    { legajo: 'OP3', firstName: 'Thiago', lastName: 'Ferreira', role: 'LAMINACION' },
-    { legajo: 'OP4', firstName: 'Franco', lastName: 'Castro', role: 'REFILADO' },
-    { legajo: 'OP5', firstName: 'Gervasio', lastName: 'López', role: 'CONFECCION' }
+    { legajo: 'OP1', firstName: 'Tomás', lastName: 'Díaz', role: 'IMPRESION', active: false },
+    { legajo: 'OP2', firstName: 'Emanuel', lastName: 'Melero', role: 'IMPRESION', active: true },
+    { legajo: 'OP3', firstName: 'Tiago', lastName: 'Ferreyra', role: 'LAMINACION', active: true },
+    { legajo: 'OP4', firstName: 'Franco', lastName: 'Castro', role: 'REFILADO', active: true },
+    { legajo: 'OP5', firstName: 'Gervasio', lastName: 'Ochoa', role: 'CONFECCION', active: true },
+    { legajo: 'OP6', firstName: 'Emanuel', lastName: 'Ferreyra', role: 'IMPRESION', active: true }
   ];
 
   for (const op of operatorsData) {
     await prisma.operator.upsert({
       where: { legajo: op.legajo },
-      update: { firstName: op.firstName, lastName: op.lastName, role: op.role, active: true },
+      update: { firstName: op.firstName, lastName: op.lastName, role: op.role, active: op.active },
       create: op
     });
   }
