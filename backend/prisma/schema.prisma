@@ -54,6 +54,7 @@ model ProductionOrder {
   sampleId           Int?
   classification     String?
   workType           String?
+  elaboratedProduct  String?
   hasSample          Boolean             @default(false)
   estimatedBagQty    Int?
   plannedQty         String?
@@ -539,13 +540,14 @@ model Attachment {
 }
 
 model OrderProduct {
-  id         Int             @id @default(autoincrement())
-  orderId    Int
-  productId    Int
-  plannedQty   String
-  materialType String?
-  order        ProductionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product    Product         @relation(fields: [productId], references: [id])
+  id                Int             @id @default(autoincrement())
+  orderId           Int
+  productId         Int
+  plannedQty        String
+  materialType      String?
+  elaboratedProduct String?
+  order             ProductionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product           Product         @relation(fields: [productId], references: [id])
 }
 
 model ProcessChecklist {

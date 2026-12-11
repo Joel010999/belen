@@ -567,14 +567,16 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
     observations,
     classification,
     workType,
+    elaboratedProduct,
     hasSample,
     estimatedBagQty
   } = orderData;
 
   const finalCreatorId = creatorId ? parseInt(creatorId) : 1;
-  const firstProduct = products && products.length > 0 ? products[0] : { productId, plannedQty };
+  const firstProduct = products && products.length > 0 ? products[0] : { productId, plannedQty, elaboratedProduct };
   const finalProductId = parseSafeInt(firstProduct?.productId ?? productId);
   const finalPlannedQty = normalizeQtyText(firstProduct?.plannedQty ?? plannedQty);
+  const finalElaboratedProduct = normalizeQtyText(elaboratedProduct ?? firstProduct?.elaboratedProduct);
 
   if (!finalPlannedQty) {
     const err: any = new Error('La cantidad planificada es obligatoria');
@@ -613,6 +615,7 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
         productId: finalProductId,
         classification,
         workType,
+        elaboratedProduct: finalElaboratedProduct,
         hasSample: Boolean(hasSample),
         estimatedBagQty: parseSafeInt(estimatedBagQty),
         plannedQty: finalPlannedQty,
@@ -636,7 +639,8 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
             orderId: order.id,
             productId: parseInt(prod.productId),
             plannedQty: String(prod.plannedQty),
-            materialType: prod.materialType || null
+            materialType: prod.materialType || null,
+            elaboratedProduct: normalizeQtyText(prod.elaboratedProduct ?? finalElaboratedProduct)
           }
         });
       }
@@ -646,7 +650,8 @@ export const createOrder = async (orderData: any, actor?: ActorContext) => {
           orderId: order.id,
           productId: finalProductId,
           plannedQty: finalPlannedQty || "",
-          materialType: orderData.materialType || null
+          materialType: orderData.materialType || null,
+          elaboratedProduct: finalElaboratedProduct
         }
       });
     }
@@ -2503,8 +2508,10 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
     'Operadores de Turno',
     'Cliente Cod.',
     'Cliente Nombre',
-    'Producto Cod.',
-    'Producto Nombre',
+    'Producto Elaborado',
+    'Material / Sustrato Cod.',
+    'Material / Sustrato Nombre',
+    'Tipo de Material',
     'Producto Cant. Usada (Kg)',
     'Cant. Planificada',
     'Unidad',
@@ -2694,8 +2701,10 @@ export const exportOrdersCSV = async (machineId?: number, month?: string) => {
       o.operatorsText || '',
       o.client?.code || '',
       o.client?.name || '',
+      o.elaboratedProduct || (o as any).products?.map((p: any) => p.elaboratedProduct).filter(Boolean).join(' / ') || '-',
       o.product?.code || '',
       o.product?.name || '',
+      (o as any).products?.map((p: any) => p.materialType).filter(Boolean).join(' / ') || o.technicalSpec?.lamina || '-',
       productoCantidadUsada > 0 ? productoCantidadUsada : '-',
       o.plannedQty,
       o.unit,
@@ -2901,15 +2910,19 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
   const {
     orderNumber, clientId, productId, plannedQty, unit, products,
     deliveryDate, machineIds, operatorIds, operatorsText, technicalSpec, colorOrders,
-    classification, workType, hasSample, estimatedBagQty,
+    classification, workType, elaboratedProduct, hasSample, estimatedBagQty,
     specifications, observations
   } = orderData;
 
   const hasProductsPayload = Array.isArray(products) && products.length > 0;
   const shouldTouchPrimaryProduct = products !== undefined || productId !== undefined || plannedQty !== undefined;
-  const firstProduct = hasProductsPayload ? products[0] : { productId, plannedQty };
+  const firstProduct = hasProductsPayload ? products[0] : { productId, plannedQty, elaboratedProduct };
   const finalProductId = shouldTouchPrimaryProduct ? parseSafeInt(firstProduct?.productId ?? productId) : undefined;
   const finalPlannedQty = shouldTouchPrimaryProduct ? normalizeQtyText(firstProduct?.plannedQty ?? plannedQty) : undefined;
+  const shouldTouchElaboratedProduct = elaboratedProduct !== undefined || (hasProductsPayload && products.some((p: any) => p.elaboratedProduct !== undefined));
+  const finalElaboratedProduct = shouldTouchElaboratedProduct
+    ? normalizeQtyText(elaboratedProduct ?? firstProduct?.elaboratedProduct)
+    : undefined;
 
   if (finalPlannedQty !== undefined && finalPlannedQty !== null) {
     const parsedQtyNum = parseFloat(String(finalPlannedQty).replace(',', '.'));
@@ -2996,6 +3009,7 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
     if (deliveryDate !== undefined && deliveryDate) dataToUpdate.deliveryDate = parseDateOnlyToUTC(deliveryDate);
     if (classification !== undefined) dataToUpdate.classification = classification;
     if (workType !== undefined) dataToUpdate.workType = workType;
+    if (finalElaboratedProduct !== undefined) dataToUpdate.elaboratedProduct = finalElaboratedProduct;
     if (hasSample !== undefined) dataToUpdate.hasSample = Boolean(hasSample);
     if (estimatedBagQty !== undefined) dataToUpdate.estimatedBagQty = parseSafeInt(estimatedBagQty);
     if (machineIds !== undefined) dataToUpdate.machineId = (machineIds && machineIds.length > 0) ? parseInt(machineIds[0]) : null;
@@ -3021,7 +3035,8 @@ export const updateOrder = async (id: number, orderData: any, actor?: ActorConte
             orderId: id,
             productId: parseInt(productRow.productId),
             plannedQty: String(productRow.plannedQty),
-            materialType: productRow.materialType || null
+            materialType: productRow.materialType || null,
+            elaboratedProduct: normalizeQtyText(productRow.elaboratedProduct ?? finalElaboratedProduct)
           }
         });
       }

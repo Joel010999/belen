@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, Link } from 'react-router-dom';
-import { formatTacaSelection } from '../utils/technicalFormat';
+import { formatTacaSelection, getOrderElaboratedProduct } from '../utils/technicalFormat';
 import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -792,17 +792,23 @@ export const OrderDetail: React.FC = () => {
                 <p style={{ fontSize: '0.875rem' }}>Bolsas estimadas: <b>{order.estimatedBagQty.toLocaleString()}</b></p>
               )}
               <div style={{ marginTop: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.5rem' }}>
+                <p style={{ fontSize: '0.875rem', marginBottom: '0.45rem' }}>
+                  Producto Elaborado: <b style={{ color: 'var(--accent)' }}>{getOrderElaboratedProduct(order) || 'Sin especificar'}</b>
+                </p>
                 {order.products?.length > 0 ? order.products.map((p: any, idx: number) => (
-                  <div key={idx} style={{ marginBottom: '0.5rem' }}>
-                    <p style={{ fontSize: '0.875rem' }}>Producto {idx + 1}: <b>{p.product?.name}</b></p>
+                  <div key={idx} style={{ marginBottom: '0.5rem', paddingTop: idx > 0 ? '0.4rem' : 0, borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                    {p.elaboratedProduct && (
+                      <p style={{ fontSize: '0.875rem' }}>Producto Elaborado {order.products.length > 1 ? idx + 1 : ''}: <b>{p.elaboratedProduct}</b></p>
+                    )}
+                    <p style={{ fontSize: '0.875rem' }}>Material / Sustrato {order.products.length > 1 ? idx + 1 : ''}: <b>{p.product?.name || '-'}</b></p>
+                    <p style={{ fontSize: '0.875rem' }}>Material / Acabado: <b>{p.materialType || 'Sin especificar'}</b></p>
                     <p style={{ fontSize: '0.875rem' }}>Objetivo: <b>{p.plannedQty}</b></p>
-                    <p style={{ fontSize: '0.875rem' }}>Material: <b>{p.materialType || 'Sin especificar'}</b></p>
                   </div>
                 )) : (
                   <div>
-                    <p style={{ fontSize: '0.875rem' }}>Producto: <b>{order.product?.name}</b></p>
+                    <p style={{ fontSize: '0.875rem' }}>Material / Sustrato: <b>{order.product?.name || '-'}</b></p>
+                    <p style={{ fontSize: '0.875rem' }}>Material / Acabado: <b>{order.products?.[0]?.materialType || 'Sin especificar'}</b></p>
                     <p style={{ fontSize: '0.875rem' }}>Objetivo: <b>{order.plannedQty}</b></p>
-                    <p style={{ fontSize: '0.875rem' }}>Material: <b>{order.products?.[0]?.materialType || 'Sin especificar'}</b></p>
                   </div>
                 )}
               </div>
@@ -1060,7 +1066,7 @@ export const OrderDetail: React.FC = () => {
                           <div style={{ marginTop: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'grid', gap: '0.18rem', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                             <span>Sentido salida: {p.refiladoData.exitSense || '-'} | Ancho espira: {p.refiladoData.anchoEspira ?? '-'}</span>
                             <span>Diámetro bobina: {p.refiladoData.coilDiameter ?? '-'} | Metros: {p.refiladoData.processedMeters ?? '-'}</span>
-                            <span>Taca der-izq: {p.refiladoData.tacaDerIzq || '-'} | Ancho salida: {p.refiladoData.finalAnchoEspira ?? '-'}</span>
+                            <span>Taca der-izq: {p.refiladoData.tacaDerIzq || formatTacaSelection(p.refiladoData.tacaRight, p.refiladoData.tacaLeft)} | Ancho salida: {p.refiladoData.finalAnchoEspira ?? '-'}</span>
                           </div>
                         )}
 

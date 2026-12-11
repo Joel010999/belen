@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { ReopenOrderModal } from '../components/ReopenOrderModal';
 import { getOperationalStatusLabel, getOrderOperationalStatus, getStageLabel } from '../utils/orderStage';
 import { formatDateAR } from '../utils/dateTime';
+import { getOrderElaboratedProduct } from '../utils/technicalFormat';
 
 const getCurrentMonth = () => {
   const now = new Date();
@@ -104,9 +105,12 @@ export const OrdersList: React.FC = () => {
   };
 
   const filteredOrders = orders.filter((order) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      order.client?.name.toLowerCase().includes(searchTerm.toLowerCase());
+      order.orderNumber.toLowerCase().includes(q) ||
+      (order.client?.name || '').toLowerCase().includes(q) ||
+      getOrderElaboratedProduct(order).toLowerCase().includes(q) ||
+      (order.product?.name || '').toLowerCase().includes(q);
 
     const matchesStatus =
       filterStatus === 'ALL'
@@ -224,7 +228,7 @@ export const OrdersList: React.FC = () => {
               <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                 <th style={{ padding: '1.25rem' }}>N Orden</th>
                 <th>Cliente</th>
-                <th>Producto</th>
+                <th>Producto / Material</th>
                 <th>Fecha</th>
                 <th>Etapa</th>
                 <th>Estado</th>
@@ -236,7 +240,24 @@ export const OrdersList: React.FC = () => {
                 <tr key={order.id} style={{ borderBottom: '1px solid var(--border)', transition: 'background 0.2s' }} className="hover-row">
                   <td data-label="N Orden" style={{ padding: '1.25rem', fontWeight: 700, color: 'var(--primary)' }}>{order.orderNumber}</td>
                   <td data-label="Cliente" style={{ color: 'var(--text-muted)' }}>{order.client?.name}</td>
-                  <td data-label="Producto">{order.product?.name || order.products?.[0]?.product?.name || '-'}</td>
+                  <td data-label="Producto / Material">
+                    {(() => {
+                      const elaborated = getOrderElaboratedProduct(order);
+                      const substrate = order.product?.name || order.products?.[0]?.product?.name || '-';
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                          {elaborated && (
+                            <span style={{ fontWeight: 700, color: '#93c5fd', fontSize: '0.85rem' }}>
+                              {elaborated}
+                            </span>
+                          )}
+                          <span style={{ color: elaborated ? 'var(--text-muted)' : 'var(--text-main)', fontSize: elaborated ? '0.78rem' : '0.9rem' }}>
+                            {substrate}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </td>
                   <td data-label="Fecha" style={{ fontSize: '0.85rem' }}>{formatDateAR(order.createdAt)}</td>
                   <td data-label="Etapa">{getStageLabel(order.currentStage)}</td>
                   <td data-label="Estado">

@@ -4,6 +4,7 @@ import api from '../services/api';
 import { SummaryCard } from '../components/SummaryCard';
 import { ClipboardList, AlertCircle, FileCheck, FileOutput, Package, TrendingDown, TrendingUp, Layers, Droplets, Scissors, PackageCheck } from 'lucide-react';
 import { getOperationalStatusLabel, getOrderOperationalStatus, getStageLabel } from '../utils/orderStage';
+import { getOrderElaboratedProduct } from '../utils/technicalFormat';
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -129,7 +130,7 @@ export const Dashboard: React.FC = () => {
             <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
               <th style={{ padding: '0.75rem 0.5rem' }}>Orden</th>
               <th style={{ padding: '0.75rem 0.5rem' }}>Cliente</th>
-              <th style={{ padding: '0.75rem 0.5rem' }}>Producto</th>
+              <th style={{ padding: '0.75rem 0.5rem' }}>Producto / Material</th>
               <th style={{ padding: '0.75rem 0.5rem' }}>Etapa</th>
               <th style={{ padding: '0.75rem 0.5rem' }}>Estado Operativo</th>
             </tr>
@@ -148,7 +149,24 @@ export const Dashboard: React.FC = () => {
               >
                 <td data-label="Orden" style={{ padding: '1rem 0.5rem', fontWeight: 700, color: 'var(--primary)' }}>{order.orderNumber}</td>
                 <td data-label="Cliente" style={{ padding: '1rem 0.5rem', color: 'var(--text-muted)' }}>{order.client?.name}</td>
-                <td data-label="Producto" style={{ padding: '1rem 0.5rem' }}>{order.product?.name || order.products?.[0]?.product?.name || '-'}</td>
+                <td data-label="Producto / Material" style={{ padding: '1rem 0.5rem' }}>
+                  {(() => {
+                    const elaborated = getOrderElaboratedProduct(order);
+                    const substrate = order.product?.name || order.products?.[0]?.product?.name || '-';
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                        {elaborated && (
+                          <span style={{ fontWeight: 700, color: '#93c5fd', fontSize: '0.85rem' }}>
+                            {elaborated}
+                          </span>
+                        )}
+                        <span style={{ color: elaborated ? 'var(--text-muted)' : 'var(--text-main)', fontSize: elaborated ? '0.78rem' : '0.9rem' }}>
+                          {substrate}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </td>
                 <td data-label="Etapa" style={{ padding: '1rem 0.5rem' }}>{getStageLabel(order.currentStage)}</td>
                 <td data-label="Estado Operativo" style={{ padding: '1rem 0.5rem' }}>
                   <span className="status-badge">{getOperationalStatusLabel(order.operationalStatus)}</span>

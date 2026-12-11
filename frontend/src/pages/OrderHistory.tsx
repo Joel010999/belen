@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { DateInputAR } from '../components/DateInputAR';
 import { ReopenOrderModal } from '../components/ReopenOrderModal';
 import { formatDateAR, parseDateOnlyToLocalDate } from '../utils/dateTime';
+import { getOrderElaboratedProduct } from '../utils/technicalFormat';
 
 export const OrderHistory: React.FC = () => {
   const [orders, setOrders] = useState<any[]>([]);
@@ -75,8 +76,18 @@ export const OrderHistory: React.FC = () => {
     const matchesStatus = filterStatus === 'ALL' || order.status === filterStatus;
     const matchesClient =
       filterClient === '' || order.client?.name.toLowerCase().includes(filterClient.toLowerCase());
+    const productQuery = filterProduct.trim().toLowerCase();
+    const elaboratedLabel = getOrderElaboratedProduct(order).toLowerCase();
+    const materialTypesLabel = (order.products || [])
+      .map((p: any) => `${p.product?.name || ''} ${p.materialType || ''} ${p.elaboratedProduct || ''}`)
+      .join(' ')
+      .toLowerCase();
     const matchesProduct =
-      filterProduct === '' || order.product?.name.toLowerCase().includes(filterProduct.toLowerCase());
+      productQuery === '' ||
+      elaboratedLabel.includes(productQuery) ||
+      (order.product?.name || '').toLowerCase().includes(productQuery) ||
+      materialTypesLabel.includes(productQuery) ||
+      (order.technicalSpec?.lamina || '').toLowerCase().includes(productQuery);
 
     const orderDate = new Date(order.createdAt);
     const fromDate = parseDateOnlyToLocalDate(filterDateFrom);
@@ -229,7 +240,7 @@ export const OrderHistory: React.FC = () => {
           />
           <input
             type="text"
-            placeholder="Producto..."
+            placeholder="Producto o material..."
             className="input"
             value={filterProduct}
             onChange={(e) => setFilterProduct(e.target.value)}
@@ -316,7 +327,7 @@ export const OrderHistory: React.FC = () => {
                 <th style={{ padding: '1rem 0.75rem' }}>Estado</th>
                 <th style={{ padding: '1rem 0.75rem' }}>Fecha Cierre</th>
                 <th style={{ padding: '1rem 0.75rem' }}>Cliente</th>
-                <th style={{ padding: '1rem 0.75rem' }}>Producto</th>
+                <th style={{ padding: '1rem 0.75rem' }}>Producto / Material</th>
                 <th style={{ padding: '1rem 0.75rem' }}>KG Prod. (Ref / Conf)</th>
                 <th style={{ padding: '1rem 0.75rem' }}>Kg Consumidos</th>
                 <th style={{ padding: '1rem 0.75rem' }}>Costo Insumos</th>
@@ -382,7 +393,36 @@ export const OrderHistory: React.FC = () => {
                     <td data-label="Cliente" style={{ padding: '0.85rem 0.75rem', color: 'var(--text-muted)' }}>
                       {order.client?.name}
                     </td>
-                    <td data-label="Producto" style={{ padding: '0.85rem 0.75rem' }}>{order.product?.name}</td>
+                    <td data-label="Producto / Material" style={{ padding: '0.85rem 0.75rem' }}>
+                      {(() => {
+                        const elaborated = getOrderElaboratedProduct(order);
+                        const substrate = order.product?.name || order.products?.[0]?.product?.name || '';
+                        const matTypes = Array.from(
+                          new Set(
+                            (order.products || [])
+                              .map((p: any) => (p.materialType ? String(p.materialType).trim() : ''))
+                              .filter(Boolean)
+                          )
+                        ).join(', ');
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                            {elaborated && (
+                              <span style={{ fontWeight: 700, color: '#93c5fd', fontSize: '0.85rem' }}>
+                                {elaborated}
+                              </span>
+                            )}
+                            <span style={{ color: elaborated ? 'var(--text-muted)' : 'var(--text-main)', fontSize: elaborated ? '0.78rem' : '0.88rem' }}>
+                              {substrate || '-'}
+                            </span>
+                            {matTypes && !substrate.toLowerCase().includes(matTypes.toLowerCase()) && (
+                              <span style={{ fontSize: '0.72rem', color: 'var(--accent)', fontWeight: 600 }}>
+                                {matTypes}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td data-label="KG Prod. (Ref / Conf)" style={{ padding: '0.85rem 0.75rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                       {refKg == null && confKg == null ? (
                         <span style={{ color: 'var(--text-muted)' }}>-</span>

@@ -5,7 +5,7 @@ import api from '../services/api';
 import { FormSection } from '../components/FormSection';
 import { DateInputAR } from '../components/DateInputAR';
 import { useAuth } from '../hooks/useAuth';
-import { LAMINA_MATERIAL_SUGGESTIONS, MATERIAL_TYPE_OPTIONS } from '../utils/technicalFormat';
+import { ELABORATED_PRODUCT_OPTIONS, LAMINA_MATERIAL_SUGGESTIONS, MATERIAL_TYPE_OPTIONS } from '../utils/technicalFormat';
 
 const WORK_TYPE_OPTIONS = [
   'LAMINA',
@@ -35,9 +35,10 @@ export const OrderForm: React.FC = () => {
     deliveryDate: '',
     classification: '',
     workType: WORK_TYPE_OPTIONS[0],
+    elaboratedProduct: '',
     hasSample: true,
     estimatedBagQty: '',
-    products: [{ productId: '', plannedQty: '', materialType: '' }],
+    products: [{ productId: '', plannedQty: '', materialType: '', elaboratedProduct: '' }],
     unit: 'Metros',
     creatorId: user?.id?.toString() || '1',
     machineIds: [] as string[],
@@ -123,11 +124,22 @@ export const OrderForm: React.FC = () => {
             deliveryDate: order.deliveryDate ? new Date(order.deliveryDate).toISOString().split('T')[0] : '',
             classification: order.classification || '',
             workType: order.workType || WORK_TYPE_OPTIONS[0],
+            elaboratedProduct: order.elaboratedProduct || order.products?.[0]?.elaboratedProduct || '',
             hasSample: Boolean(order.hasSample),
             estimatedBagQty: order.estimatedBagQty?.toString() || '',
             products: order.products?.length > 0
-              ? order.products.map((p: any) => ({ productId: p.productId.toString(), plannedQty: p.plannedQty, materialType: p.materialType || '' }))
-              : [{ productId: order.productId?.toString() || '', plannedQty: order.plannedQty?.toString() || '', materialType: '' }],
+              ? order.products.map((p: any) => ({
+                  productId: p.productId.toString(),
+                  plannedQty: p.plannedQty,
+                  materialType: p.materialType || '',
+                  elaboratedProduct: p.elaboratedProduct || order.elaboratedProduct || ''
+                }))
+              : [{
+                  productId: order.productId?.toString() || '',
+                  plannedQty: order.plannedQty?.toString() || '',
+                  materialType: '',
+                  elaboratedProduct: order.elaboratedProduct || ''
+                }],
             unit: order.unit || 'Metros',
             creatorId: order.creatorId?.toString() || user?.id?.toString() || '1',
             machineIds: order.processes?.some((p: any) => p.status === 'Planificada')
@@ -283,7 +295,7 @@ export const OrderForm: React.FC = () => {
   const addProductRow = () => {
     setFormData((prev) => ({
       ...prev,
-      products: [...prev.products, { productId: '', plannedQty: '', materialType: '' }]
+      products: [...prev.products, { productId: '', plannedQty: '', materialType: '', elaboratedProduct: prev.elaboratedProduct || '' }]
     }));
   };
 
@@ -652,62 +664,123 @@ export const OrderForm: React.FC = () => {
           />
         </div>
         <div style={{ gridColumn: '1 / -1' }}>
-          <h4 style={{ marginBottom: '1rem', color: 'var(--text-muted)' }}>Productos de la Orden</h4>
-          {formData.products.map((productRow, index) => (
-            <div key={index} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '1rem', marginBottom: '1rem' }}>
-              <div>
-                <label className="label">Medida del material</label>
-                <select
-                  value={productRow.productId}
-                  onChange={(e) => handleProductChange(index, 'productId', e.target.value)}
-                  className="input"
-                  required
-                >
-                  <option value="">Seleccione un producto...</option>
-                  {products.map((product) => (
-                    <option key={product.id} value={product.id}>{product.name} ({product.code})</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="label">Cantidad Planificada</label>
-                <input
-                  value={productRow.plannedQty}
-                  onChange={(e) => handleProductChange(index, 'plannedQty', e.target.value)}
-                  type="text"
-                  className="input"
-                  placeholder="Ej: 1200 m / 6000 un"
-                  required
-                />
-              </div>
-              <div>
-                <label className="label">Tipo de material</label>
-                <select
-                  data-testid={`product-material-type-${index}`}
-                  value={productRow.materialType || ''}
-                  onChange={(e) => handleProductChange(index, 'materialType', e.target.value)}
-                  className="input"
-                >
-                  <option value="">Sin especificar</option>
-                  {MATERIAL_TYPE_OPTIONS.map((mat) => (
-                    <option key={mat} value={mat}>{mat}</option>
-                  ))}
-                  {productRow.materialType && !(MATERIAL_TYPE_OPTIONS as readonly string[]).includes(productRow.materialType) && (
-                    <option value={productRow.materialType}>{productRow.materialType}</option>
-                  )}
-                </select>
-              </div>
-              {formData.products.length > 1 && (
-                <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                  <button type="button" onClick={() => removeProductRow(index)} className="btn" style={{ padding: '0.8rem', color: 'var(--danger)', background: 'rgba(239, 68, 68, 0.1)' }}>
+          <h4 style={{ marginBottom: '0.35rem', color: 'var(--text-main)', fontWeight: 800 }}>Producto Elaborado y Material a Utilizar</h4>
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+            Separa el producto elaborado que se fabrica o entrega (ej. Discos, Mangas) del material/sustrato utilizado (BOPP, COEX, Polipropileno).
+          </p>
+          {formData.products.map((productRow, index) => {
+            const currentElab = productRow.elaboratedProduct || '';
+            const isPreset = (ELABORATED_PRODUCT_OPTIONS as readonly string[]).includes(currentElab);
+            const isCustomElab = Boolean(currentElab) && !isPreset;
+            return (
+              <div
+                key={index}
+                style={{
+                  display: 'flex',
+                  gap: '0.85rem',
+                  alignItems: 'flex-end',
+                  flexWrap: 'wrap',
+                  marginBottom: '1rem',
+                  padding: '1rem',
+                  borderRadius: '10px',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'rgba(15, 23, 42, 0.35)'
+                }}
+              >
+                <div style={{ flex: '1 1 260px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.85rem' }}>
+                  <div>
+                    <label className="label">Producto Elaborado</label>
+                    <select
+                      data-testid={`product-elaborated-select-${index}`}
+                      value={isPreset ? currentElab : isCustomElab ? '__OTHER__' : ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const nextVal = val === '__OTHER__' ? (isCustomElab ? currentElab : 'Otro') : val;
+                        handleProductChange(index, 'elaboratedProduct', nextVal);
+                        if (index === 0) {
+                          setFormData((prev) => ({ ...prev, elaboratedProduct: nextVal }));
+                        }
+                      }}
+                      className="input"
+                    >
+                      <option value="">Sin especificar</option>
+                      {ELABORATED_PRODUCT_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                      <option value="__OTHER__">Otro (especificar)...</option>
+                    </select>
+                    {isCustomElab && (
+                      <input
+                        data-testid={`product-elaborated-custom-${index}`}
+                        type="text"
+                        className="input"
+                        style={{ marginTop: '0.45rem' }}
+                        value={currentElab === 'Otro' ? '' : currentElab}
+                        onChange={(e) => {
+                          const v = e.target.value || 'Otro';
+                          handleProductChange(index, 'elaboratedProduct', v);
+                          if (index === 0) {
+                            setFormData((prev) => ({ ...prev, elaboratedProduct: v }));
+                          }
+                        }}
+                        placeholder="Especifique el producto elaborado..."
+                      />
+                    )}
+                  </div>
+                  <div>
+                    <label className="label">Material / Sustrato (Catálogo)</label>
+                    <select
+                      data-testid={`product-material-catalog-${index}`}
+                      value={productRow.productId}
+                      onChange={(e) => handleProductChange(index, 'productId', e.target.value)}
+                      className="input"
+                      required
+                    >
+                      <option value="">Seleccione sustrato / medida...</option>
+                      {products.map((product) => (
+                        <option key={product.id} value={product.id}>{product.name} ({product.code})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Material / Acabado</label>
+                    <select
+                      data-testid={`product-material-type-${index}`}
+                      value={productRow.materialType || ''}
+                      onChange={(e) => handleProductChange(index, 'materialType', e.target.value)}
+                      className="input"
+                    >
+                      <option value="">Sin especificar</option>
+                      {MATERIAL_TYPE_OPTIONS.map((mat) => (
+                        <option key={mat} value={mat}>{mat}</option>
+                      ))}
+                      {productRow.materialType && !(MATERIAL_TYPE_OPTIONS as readonly string[]).includes(productRow.materialType) && (
+                        <option value={productRow.materialType}>{productRow.materialType}</option>
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Cantidad Planificada</label>
+                    <input
+                      value={productRow.plannedQty}
+                      onChange={(e) => handleProductChange(index, 'plannedQty', e.target.value)}
+                      type="text"
+                      className="input"
+                      placeholder="Ej: 1200 m / 6000 un"
+                      required
+                    />
+                  </div>
+                </div>
+                {formData.products.length > 1 && (
+                  <button type="button" onClick={() => removeProductRow(index)} className="btn" style={{ padding: '0.8rem', color: 'var(--danger)', background: 'rgba(239, 68, 68, 0.1)', flexShrink: 0 }}>
                     <Trash2 size={18} />
                   </button>
-                </div>
-              )}
-            </div>
-          ))}
+                )}
+              </div>
+            );
+          })}
           <button type="button" onClick={addProductRow} className="btn" style={{ marginTop: '0.5rem', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Plus size={18} /> Anadir otro producto
+            <Plus size={18} /> Anadir otro item
           </button>
         </div>
       </FormSection>

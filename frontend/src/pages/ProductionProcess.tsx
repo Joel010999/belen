@@ -36,7 +36,7 @@ import { FormSection } from '../components/FormSection';
 import { OrderConsumptions } from '../components/OrderConsumptions';
 import { DateInputAR } from '../components/DateInputAR';
 import { TimeInput24h } from '../components/TimeInput24h';
-import { formatTacaSelection } from '../utils/technicalFormat';
+import { formatTacaSelection, getOrderElaboratedProduct } from '../utils/technicalFormat';
 import { ReopenOrderModal } from '../components/ReopenOrderModal';
 import { ReopenStageModal } from '../components/ReopenStageModal';
 import { useAuth } from '../hooks/useAuth';
@@ -2151,8 +2151,14 @@ export const ProductionProcess: React.FC = () => {
                       <p style={{ fontWeight: 700 }}>{selectedOrder.client?.name || '-'}</p>
                     </div>
                     <div>
-                      <p style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '0.3rem' }}>Producto Principal</p>
-                      <p style={{ fontWeight: 700 }}>{defaultProductName}</p>
+                      <p style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '0.3rem' }}>Producto Elaborado</p>
+                      <p style={{ fontWeight: 800, color: '#93c5fd' }} data-testid="planta-elaborated-product">
+                        {getOrderElaboratedProduct(selectedOrder) || 'Sin especificar'}
+                      </p>
+                    </div>
+                    <div>
+                      <p style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '0.3rem' }}>Material / Sustrato</p>
+                      <p style={{ fontWeight: 700 }} data-testid="planta-material-substrate">{defaultProductName}</p>
                     </div>
                     <div>
                       <p style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '0.3rem' }}>Medida del Material</p>
@@ -2205,9 +2211,14 @@ export const ProductionProcess: React.FC = () => {
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
                           {selectedOrder.products.map((pRow: any, idx: number) => (
                             <div key={idx} style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
+                              {pRow.elaboratedProduct && (
+                                <p style={{ margin: '0 0 0.15rem 0', fontWeight: 800, fontSize: '0.82rem', color: '#93c5fd' }}>
+                                  Producto: {pRow.elaboratedProduct}
+                                </p>
+                              )}
                               <p style={{ margin: 0, fontWeight: 700, fontSize: '0.875rem' }}>{pRow.product?.name || `Item ${idx + 1}`}</p>
                               <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                Cant: <b>{pRow.plannedQty || '-'} {selectedOrder.unit || ''}</b> {pRow.materialType ? `| Tipo: ${pRow.materialType}` : ''}
+                                Cant: <b>{pRow.plannedQty || '-'} {selectedOrder.unit || ''}</b> {pRow.materialType ? `| Material: ${pRow.materialType}` : ''}
                               </p>
                             </div>
                           ))}

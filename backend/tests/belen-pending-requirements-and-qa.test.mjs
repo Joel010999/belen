@@ -302,13 +302,282 @@ test('7. Creación con solo Impresión NO deriva ni contamina campos de Refilado
   assert.equal(spec.refiladoDePie, null, 'Refiladora dePie no debe derivarse desde Impresión');
 });
 
-test('8. Aislamiento estricto: esquema productivo silcar NO posee printingRefiladoFinished', async () => {
+test('8. Separación Producto Elaborado (Discos/Mangas/Otro) vs Material (BOPP/COEX/Polipropileno) + compatibilidad histórica y CSV', async () => {
+  const mImp = machines.find((m) => String(m.type).toUpperCase() === 'IMPRESION');
+  const activeOp = operators.find((o) => o.active);
+  assert.ok(mImp && activeOp);
+
+  // 8a. Discos + Polipropileno
+  const numDiscos = `QA-PROD-DISCOS-${Date.now()}`;
+  const resDiscos = await apiReq('/orders', {
+    method: 'POST',
+    token: adminAuth.token,
+    body: {
+      orderNumber: numDiscos,
+      clientId: clients[0].id,
+      deliveryDate: '2026-12-30',
+      workType: 'LAMINA',
+      unit: 'Unidades',
+      elaboratedProduct: 'Discos',
+      machineIds: [mImp.id],
+      operatorIds: [activeOp.id],
+      operatorsText: `${activeOp.firstName} ${activeOp.lastName}`,
+      products: [
+        {
+          productId: products[0].id,
+          elaboratedProduct: 'Discos',
+          plannedQty: '5000',
+          materialType: 'Polipropileno',
+        },
+      ],
+      technicalSpec: {
+        lamina: 'Polipropileno',
+        tacaRight: 'X',
+        tacaLeft: '',
+        printingRefiladoFinished: 'De pie',
+      },
+    },
+  });
+  assert.equal(resDiscos.status, 201, `Create Discos order failed: ${JSON.stringify(resDiscos.data)}`);
+  const idDiscos = resDiscos.data.id;
+
+  const detailDiscos = await apiReq(`/orders/${idDiscos}`, { token: adminAuth.token });
+  assert.equal(detailDiscos.status, 200);
+  assert.equal(detailDiscos.data.elaboratedProduct, 'Discos');
+  assert.equal(detailDiscos.data.products[0].elaboratedProduct, 'Discos');
+  assert.equal(detailDiscos.data.products[0].materialType, 'Polipropileno');
+  assert.equal(detailDiscos.data.productId, products[0].id, 'FK histórica de catálogo Product debe mantenerse intacta');
+
+  // 8b. Editar a Mangas + BOPP sin perder FK ni contaminar datos
+  const updMangas = await apiReq(`/orders/${idDiscos}`, {
+    method: 'PUT',
+    token: adminAuth.token,
+    body: {
+      orderNumber: numDiscos,
+      clientId: clients[0].id,
+      deliveryDate: '2026-12-30',
+      workType: 'LAMINA',
+      unit: 'Unidades',
+      elaboratedProduct: 'Mangas',
+      machineIds: [mImp.id],
+      operatorIds: [activeOp.id],
+      operatorsText: `${activeOp.firstName} ${activeOp.lastName}`,
+      products: [
+        {
+          productId: products[0].id,
+          elaboratedProduct: 'Mangas',
+          plannedQty: '6000',
+          materialType: 'BOPP',
+        },
+      ],
+      technicalSpec: {
+        lamina: 'BOPP',
+        tacaRight: '',
+        tacaLeft: 'X',
+        printingRefiladoFinished: 'De cabeza',
+      },
+    },
+  });
+  assert.equal(updMangas.status, 200, `Update Mangas failed: ${JSON.stringify(updMangas.data)}`);
+  const detailMangas = await apiReq(`/orders/${idDiscos}`, { token: adminAuth.token });
+  assert.equal(detailMangas.data.elaboratedProduct, 'Mangas');
+  assert.equal(detailMangas.data.products[0].elaboratedProduct, 'Mangas');
+  assert.equal(detailMangas.data.products[0].materialType, 'BOPP');
+  assert.equal(detailMangas.data.technicalSpec.tacaRight, null);
+  assert.equal(detailMangas.data.technicalSpec.tacaLeft, 'X');
+
+  // 8c. Orden histórica (sin elaboratedProduct) sigue funcionando y abriendo normalmente
+  const numHist = `QA-HIST-NULL-${Date.now()}`;
+  const resHist = await apiReq('/orders', {
+    method: 'POST',
+    token: adminAuth.token,
+    body: {
+      orderNumber: numHist,
+      clientId: clients[0].id,
+      deliveryDate: '2026-12-30',
+      workType: 'LAMINA',
+      unit: 'Metros',
+      machineIds: [mImp.id],
+      operatorsText: 'Histórico',
+      products: [{ productId: products[0].id, plannedQty: '1200', materialType: 'COEX' }],
+      technicalSpec: { lamina: 'COEX' },
+    },
+  });
+  assert.equal(resHist.status, 201);
+  const detailHist = await apiReq(`/orders/${resHist.data.id}`, { token: adminAuth.token });
+  assert.equal(detailHist.status, 200);
+  assert.equal(detailHist.data.elaboratedProduct, null);
+  assert.equal(detailHist.data.products[0].materialType, 'COEX');
+
+  // 8d. CSV export separa Producto Elaborado vs Material/Sustrato y Tipo de Material
+  const csvRes = await apiReq('/orders/export-csv', { token: adminAuth.token });
+  assert.equal(csvRes.status, 200);
+  assert.ok(csvRes.raw.includes('Producto Elaborado'), 'CSV debe incluir columna Producto Elaborado');
+  assert.ok(csvRes.raw.includes('Material / Sustrato Nombre'), 'CSV debe incluir columna Material / Sustrato Nombre');
+  assert.ok(csvRes.raw.includes('Tipo de Material'), 'CSV debe incluir columna Tipo de Material');
+  assert.ok(csvRes.raw.includes('Mangas'), 'CSV debe incluir el producto elaborado Mangas');
+});
+
+test('9. Flujo equivalente a orden 4728/26 (IMPRESION finalizada + REFILADO en proceso): reapertura de etapa, auditoría y bloqueo de cierre incoherente', async () => {
+  const mImp = machines.find((m) => String(m.type).toUpperCase() === 'IMPRESION');
+  const mRef = machines.find((m) => String(m.type).toUpperCase() === 'REFILADO');
+  const activeOp = operators.find((o) => o.active);
+  assert.ok(mImp && mRef && activeOp);
+
+  const orderNum = `QA-4728-SIM-${Date.now()}`;
+  const createRes = await apiReq('/orders', {
+    method: 'POST',
+    token: adminAuth.token,
+    body: {
+      orderNumber: orderNum,
+      clientId: clients[0].id,
+      deliveryDate: '2026-12-31',
+      workType: 'LAMINA',
+      unit: 'Metros',
+      elaboratedProduct: 'Discos',
+      machineIds: [mImp.id, mRef.id],
+      operatorIds: [activeOp.id],
+      operatorsText: `${activeOp.firstName} ${activeOp.lastName}`,
+      products: [{ productId: products[0].id, elaboratedProduct: 'Discos', plannedQty: '42000', materialType: 'BOPP' }],
+      technicalSpec: {
+        materialMeasure: '460/30',
+        lamina: 'BOPP',
+        tacaRight: 'X',
+        tacaLeft: 'X',
+        printingRefiladoFinished: 'De pie',
+      },
+    },
+  });
+  assert.equal(createRes.status, 201);
+  const orderId = createRes.data.id;
+
+  // Iniciar IMPRESION, guardar bobinas + tintas + métricas, y finalizar IMPRESION
+  const startImp = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'IMPRESION', action: 'START', machineId: mImp.id, operatorId: activeOp.id },
+  });
+  assert.equal(startImp.status, 200);
+
+  const saveImp = await apiReq('/orders/processes', {
+    method: 'POST',
+    token: adminAuth.token,
+    body: {
+      orderId,
+      type: 'IMPRESION',
+      machineId: mImp.id,
+      operatorId: activeOp.id,
+      scrapKg: 1.5,
+      printingData: { realMeters: 42000, speed: 120 },
+      lots: [{ code: `BOB-${orderNum}-1`, weightKg: 85.4 }],
+      inks: [{ brand: 'SunChemical', name: 'Cyan Flexo', quantity: 4.2, unit: 'kg' }],
+    },
+  });
+  assert.ok(saveImp.status === 200 || saveImp.status === 201);
+
+  const finishImp = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'IMPRESION', action: 'FINISH', machineId: mImp.id, operatorId: activeOp.id },
+  });
+  assert.equal(finishImp.status, 200);
+
+  // Iniciar REFILADO (queda en_proceso — mismo estado exacto que 4728/26 en producción)
+  const startRef = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'REFILADO', action: 'START', machineId: mRef.id, operatorId: activeOp.id },
+  });
+  assert.equal(startRef.status, 200);
+
+  // Reapertura de orden completa debe fallar porque la orden está "En proceso", no "Finalizadas"
+  const fullReopenFail = await apiReq(`/orders/${orderId}/reopen`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { reason: 'Intento de reapertura completa sobre orden en proceso' },
+  });
+  assert.equal(fullReopenFail.status, 400, 'Reapertura completa no debe aplicarse sobre orden En proceso');
+
+  // Reapertura individual de IMPRESION sin motivo debe fallar (400)
+  const noReasonRes = await apiReq(`/orders/${orderId}/stages/IMPRESION/reopen`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { reason: '   ' },
+  });
+  assert.equal(noReasonRes.status, 400, 'Motivo obligatorio al reabrir etapa');
+
+  // Reapertura individual de IMPRESION CON REFILADO en_proceso DEBE PERMITIRSE
+  const reopenImp = await apiReq(`/orders/${orderId}/stages/IMPRESION/reopen`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { reason: 'Corrección de datos de impresión solicitada por Belén (flujo equivalente 4728/26)' },
+  });
+  assert.equal(reopenImp.status, 200, `Stage reopen IMPRESION failed: ${JSON.stringify(reopenImp.data)}`);
+
+  // Verificar preservación de bobinas/tintas/métricas y auditoría STAGE_REOPEN
+  const afterReopen = await apiReq(`/orders/${orderId}`, { token: adminAuth.token });
+  const impProc = afterReopen.data.processes.find((p) => p.type === 'IMPRESION' && p.status !== 'Planificada');
+  assert.equal(impProc.status, 'en_proceso');
+  assert.equal(impProc.lots.length, 1);
+  assert.equal(impProc.inks.length, 1);
+
+  const auditLogs = await prisma.auditLog.findMany({
+    where: { entity: 'ProductionProcess', action: 'STAGE_REOPEN', entityId: String(impProc.id) },
+  });
+  assert.ok(auditLogs.length >= 1, 'Debe existir registro de auditoría STAGE_REOPEN');
+
+  // Intentar finalizar REFILADO mientras IMPRESION está reabierta debe bloquearse (400)
+  const blockedFinishRef = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'REFILADO', action: 'FINISH', machineId: mRef.id, operatorId: activeOp.id },
+  });
+  assert.equal(blockedFinishRef.status, 400, 'No debe permitir finalizar REFILADO mientras IMPRESION previa está reabierta');
+
+  // Re-finalizar IMPRESION y luego finalizar REFILADO sin duplicar bobinas ni tintas
+  const reFinishImp = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'IMPRESION', action: 'FINISH', machineId: mImp.id, operatorId: activeOp.id },
+  });
+  assert.equal(reFinishImp.status, 200);
+
+  const saveRef = await apiReq('/orders/processes', {
+    method: 'POST',
+    token: adminAuth.token,
+    body: {
+      orderId,
+      type: 'REFILADO',
+      machineId: mRef.id,
+      operatorId: activeOp.id,
+      refiladoData: { tacaRight: 'Derecha', tacaLeft: 'Izquierda', producedKg: 412.75 },
+    },
+  });
+  assert.ok(saveRef.status === 200 || saveRef.status === 201);
+
+  const finishRef = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'REFILADO', action: 'FINISH', machineId: mRef.id, operatorId: activeOp.id },
+  });
+  assert.equal(finishRef.status, 200);
+
+  const finalCheck = await apiReq(`/orders/${orderId}`, { token: adminAuth.token });
+  const finalImp = finalCheck.data.processes.find((p) => p.type === 'IMPRESION' && p.status !== 'Planificada');
+  assert.equal(finalImp.lots.length, 1, 'No deben duplicarse bobinas al re-finalizar');
+  assert.equal(finalImp.inks.length, 1, 'No deben duplicarse tintas al re-finalizar');
+});
+
+test('10. Aislamiento estricto: esquema productivo silcar NO posee columnas de Iteración 2 ni Iteración 3', async () => {
   const rows = await prisma.$queryRawUnsafe(`
-    SELECT count(*)::int AS cnt
+    SELECT table_name, column_name
     FROM information_schema.columns
     WHERE table_schema = 'silcar'
-      AND table_name = 'TechnicalSpec'
-      AND column_name = 'printingRefiladoFinished'
+      AND (
+        (table_name = 'TechnicalSpec' AND column_name = 'printingRefiladoFinished')
+        OR (table_name = 'ProductionOrder' AND column_name = 'elaboratedProduct')
+        OR (table_name = 'OrderProduct' AND column_name = 'elaboratedProduct')
+      )
   `);
-  assert.equal(rows[0].cnt, 0, 'SEGURIDAD: el esquema productivo silcar no debe haber sido modificado');
+  assert.equal(rows.length, 0, `SEGURIDAD: el esquema productivo silcar no debe haber sido modificado. Hallado: ${JSON.stringify(rows)}`);
 });
