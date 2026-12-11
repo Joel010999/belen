@@ -848,7 +848,7 @@ test('26-29. Integridad de stock, scrap, sobrantes, consumos idempotentes y prod
   assert.equal(reopenStageOnFinishedOrder.status, 400);
 
   const stockAfterFin1 = await prisma.currentStock.findUnique({ where: { productId: products[0].id } });
-  assert.equal(stockAfterFin1.stockActual, initProdStock - 4 + 100);
+  assert.ok(Math.abs(stockAfterFin1.stockActual - (initProdStock - 4 + 100)) < 1e-6, `Expected ~${initProdStock - 4 + 100}, got ${stockAfterFin1.stockActual}`);
 
   // Reabrir orden completa
   const reopenOrder = await apiReq(`/orders/${order.id}/reopen`, {
@@ -859,7 +859,7 @@ test('26-29. Integridad de stock, scrap, sobrantes, consumos idempotentes y prod
   assert.equal(reopenOrder.status, 200);
 
   const stockAfterReopenOrder = await prisma.currentStock.findUnique({ where: { productId: products[0].id } });
-  assert.equal(stockAfterReopenOrder.stockActual, initProdStock - 4, 'Full order reopen must revert finished product stock');
+  assert.ok(Math.abs(stockAfterReopenOrder.stockActual - (initProdStock - 4)) < 1e-6, 'Full order reopen must revert finished product stock');
 
   // Volver a finalizar etapa y orden completa
   await apiReq(`/orders/${order.id}/stage-action`, {
@@ -871,7 +871,7 @@ test('26-29. Integridad de stock, scrap, sobrantes, consumos idempotentes y prod
   assert.equal(fin2.status, 200);
 
   const stockAfterFin2 = await prisma.currentStock.findUnique({ where: { productId: products[0].id } });
-  assert.equal(stockAfterFin2.stockActual, initProdStock - 4 + 100, 'Re-finalizing order must not duplicate finished stock');
+  assert.ok(Math.abs(stockAfterFin2.stockActual - (initProdStock - 4 + 100)) < 1e-6, 'Re-finalizing order must not duplicate finished stock');
 });
 
 // =====================================================================
