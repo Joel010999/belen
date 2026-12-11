@@ -1885,7 +1885,11 @@ export const ProductionProcess: React.FC = () => {
                     </div>
 
                     <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.92rem' }}>
-                      Cliente: <strong style={{ color: 'var(--accent)' }}>{selectedOrder.client?.name}</strong> • Producto: <strong style={{ color: 'var(--text-main)' }}>{defaultProductName}</strong>
+                      Cliente: <strong style={{ color: 'var(--accent)' }}>{selectedOrder.client?.name}</strong>
+                      {getOrderElaboratedProduct(selectedOrder) && (
+                        <> • Producto: <strong style={{ color: '#93c5fd' }}>{getOrderElaboratedProduct(selectedOrder)}</strong></>
+                      )}
+                      {' '}• Material: <strong style={{ color: 'var(--text-main)' }}>{defaultProductName}</strong>
                     </p>
                   </div>
 

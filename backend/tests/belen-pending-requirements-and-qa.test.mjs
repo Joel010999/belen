@@ -348,7 +348,45 @@ test('8. Separación Producto Elaborado (Discos/Mangas/Otro) vs Material (BOPP/C
   assert.equal(detailDiscos.data.products[0].materialType, 'Polipropileno');
   assert.equal(detailDiscos.data.productId, products[0].id, 'FK histórica de catálogo Product debe mantenerse intacta');
 
-  // 8b. Editar a Mangas + BOPP sin perder FK ni contaminar datos
+  // 8b-2. Probar valor personalizado "Otro (especificar)" y persistencia real en DB
+  const updOtro = await apiReq(`/orders/${idDiscos}`, {
+    method: 'PUT',
+    token: adminAuth.token,
+    body: {
+      orderNumber: numDiscos,
+      clientId: clients[0].id,
+      deliveryDate: '2026-12-30',
+      workType: 'LAMINA',
+      unit: 'Unidades',
+      elaboratedProduct: 'Lámina Impresa Especial',
+      machineIds: [mImp.id],
+      operatorIds: [activeOp.id],
+      operatorsText: `${activeOp.firstName} ${activeOp.lastName}`,
+      products: [
+        {
+          productId: products[0].id,
+          elaboratedProduct: 'Lámina Impresa Especial',
+          plannedQty: '6000',
+          materialType: 'Polipropileno',
+        },
+      ],
+      technicalSpec: {
+        lamina: 'Polipropileno',
+        tacaRight: 'X',
+        tacaLeft: '',
+        printingRefiladoFinished: 'De pie',
+      },
+    },
+  });
+  assert.equal(updOtro.status, 200);
+  const dbRow = await prisma.productionOrder.findUnique({ where: { id: idDiscos }, include: { products: true, technicalSpec: true } });
+  assert.equal(dbRow.elaboratedProduct, 'Lámina Impresa Especial', 'Persistencia real en DB para Producto Elaborado personalizado');
+  assert.equal(dbRow.products[0].elaboratedProduct, 'Lámina Impresa Especial');
+  assert.equal(dbRow.products[0].materialType, 'Polipropileno');
+  assert.equal(dbRow.technicalSpec.tacaRight, 'X', 'TACA Derecha sola persistida en DB');
+  assert.equal(dbRow.technicalSpec.tacaLeft, null, 'TACA Izquierda vacía cuando se selecciona solo Derecha');
+
+  // 8b-3. Volver a Mangas + BOPP + TACA Izquierda sola
   const updMangas = await apiReq(`/orders/${idDiscos}`, {
     method: 'PUT',
     token: adminAuth.token,

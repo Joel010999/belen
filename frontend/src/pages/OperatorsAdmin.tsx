@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Users, Plus, Edit2, CheckCircle, XCircle, UserCheck } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Plus, Edit2, UserCheck } from 'lucide-react';
 import api from '../services/api';
 
 interface Operator {
@@ -188,7 +189,7 @@ export const OperatorsAdmin: React.FC = () => {
         )}
       </div>
 
-      {showModal && (
+      {showModal && createPortal(
         <div style={{
           position: 'fixed',
           top: 0,
@@ -200,7 +201,7 @@ export const OperatorsAdmin: React.FC = () => {
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-          zIndex: 1000,
+          zIndex: 1300,
           padding: '1rem'
         }}>
           <div className="card" style={{ width: '100%', maxWidth: '480px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
@@ -287,7 +288,8 @@ export const OperatorsAdmin: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

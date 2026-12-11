@@ -791,14 +791,18 @@ export const OrderDetail: React.FC = () => {
               {order.estimatedBagQty && (
                 <p style={{ fontSize: '0.875rem' }}>Bolsas estimadas: <b>{order.estimatedBagQty.toLocaleString()}</b></p>
               )}
-              <div style={{ marginTop: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.5rem' }}>
-                <p style={{ fontSize: '0.875rem', marginBottom: '0.45rem' }}>
-                  Producto Elaborado: <b style={{ color: 'var(--accent)' }}>{getOrderElaboratedProduct(order) || 'Sin especificar'}</b>
-                </p>
+              <div style={{ marginTop: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.5rem' }} data-testid="detail-lot-summary-items">
+                {(!order.products || order.products.length <= 1) && (
+                  <p style={{ fontSize: '0.875rem', marginBottom: '0.35rem' }} data-testid="detail-elaborated-product">
+                    Producto Elaborado: <b style={{ color: 'var(--accent)' }}>{getOrderElaboratedProduct(order) || 'Sin especificar'}</b>
+                  </p>
+                )}
                 {order.products?.length > 0 ? order.products.map((p: any, idx: number) => (
                   <div key={idx} style={{ marginBottom: '0.5rem', paddingTop: idx > 0 ? '0.4rem' : 0, borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
-                    {p.elaboratedProduct && (
-                      <p style={{ fontSize: '0.875rem' }}>Producto Elaborado {order.products.length > 1 ? idx + 1 : ''}: <b>{p.elaboratedProduct}</b></p>
+                    {order.products.length > 1 && (
+                      <p style={{ fontSize: '0.875rem' }}>
+                        Producto Elaborado {idx + 1}: <b style={{ color: 'var(--accent)' }}>{p.elaboratedProduct || order.elaboratedProduct || 'Sin especificar'}</b>
+                      </p>
                     )}
                     <p style={{ fontSize: '0.875rem' }}>Material / Sustrato {order.products.length > 1 ? idx + 1 : ''}: <b>{p.product?.name || '-'}</b></p>
                     <p style={{ fontSize: '0.875rem' }}>Material / Acabado: <b>{p.materialType || 'Sin especificar'}</b></p>
