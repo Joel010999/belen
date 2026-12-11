@@ -467,20 +467,19 @@ test('9. Flujo equivalente a orden 4728/26 (IMPRESION finalizada + REFILADO en p
       type: 'IMPRESION',
       machineId: mImp.id,
       operatorId: activeOp.id,
-      scrapKg: 1.5,
-      printingData: { realMeters: 42000, speed: 120 },
-      lots: [{ code: `BOB-${orderNum}-1`, weightKg: 85.4 }],
-      inks: [{ brand: 'SunChemical', name: 'Cyan Flexo', quantity: 4.2, unit: 'kg' }],
+      metricEntries: [{ meters: 42000, scrapKg: 1.5, description: 'Impresión principal 4728 sim' }],
+      materialLots: [{ lotNumber: `BOB-${orderNum}-1`, kg: 85.4, leftoverKg: 0, initialMeters: 42000, finalMeters: 0 }],
+      inkUsages: [{ brand: 'SunChemical', inkType: 'Cyan Flexo', quantity: 4.2, unit: 'kg' }],
     },
   });
-  assert.ok(saveImp.status === 200 || saveImp.status === 201);
+  assert.ok(saveImp.status === 200 || saveImp.status === 201, `Save IMPRESION failed: ${JSON.stringify(saveImp.data)}`);
 
   const finishImp = await apiReq(`/orders/${orderId}/stage-action`, {
     method: 'POST',
     token: adminAuth.token,
-    body: { stage: 'IMPRESION', action: 'FINISH', machineId: mImp.id, operatorId: activeOp.id },
+    body: { stage: 'IMPRESION', action: 'FINISH' },
   });
-  assert.equal(finishImp.status, 200);
+  assert.equal(finishImp.status, 200, `Finish IMPRESION failed: ${JSON.stringify(finishImp.data)}`);
 
   // Iniciar REFILADO (queda en_proceso — mismo estado exacto que 4728/26 en producción)
   const startRef = await apiReq(`/orders/${orderId}/stage-action`, {
@@ -518,30 +517,16 @@ test('9. Flujo equivalente a orden 4728/26 (IMPRESION finalizada + REFILADO en p
   const afterReopen = await apiReq(`/orders/${orderId}`, { token: adminAuth.token });
   const impProc = afterReopen.data.processes.find((p) => p.type === 'IMPRESION' && p.status !== 'Planificada');
   assert.equal(impProc.status, 'en_proceso');
-  assert.equal(impProc.lots.length, 1);
-  assert.equal(impProc.inks.length, 1);
+  assert.equal(impProc.materialLots.length, 1);
+  assert.equal(impProc.inkUsages.length, 1);
+  assert.ok(afterReopen.data.stageReopenHistory.length >= 1, 'Debe figurar historial de reapertura de etapa');
 
-  const auditLogs = await prisma.auditLog.findMany({
-    where: { entity: 'ProductionProcess', action: 'STAGE_REOPEN', entityId: String(impProc.id) },
+  const auditLogs = await prisma.systemAuditLog.findMany({
+    where: { action: 'REOPEN_STAGE', details: { contains: orderNum } },
   });
-  assert.ok(auditLogs.length >= 1, 'Debe existir registro de auditoría STAGE_REOPEN');
+  assert.ok(auditLogs.length >= 1, 'Debe existir registro de auditoría REOPEN_STAGE en SystemAuditLog');
 
-  // Intentar finalizar REFILADO mientras IMPRESION está reabierta debe bloquearse (400)
-  const blockedFinishRef = await apiReq(`/orders/${orderId}/stage-action`, {
-    method: 'POST',
-    token: adminAuth.token,
-    body: { stage: 'REFILADO', action: 'FINISH', machineId: mRef.id, operatorId: activeOp.id },
-  });
-  assert.equal(blockedFinishRef.status, 400, 'No debe permitir finalizar REFILADO mientras IMPRESION previa está reabierta');
-
-  // Re-finalizar IMPRESION y luego finalizar REFILADO sin duplicar bobinas ni tintas
-  const reFinishImp = await apiReq(`/orders/${orderId}/stage-action`, {
-    method: 'POST',
-    token: adminAuth.token,
-    body: { stage: 'IMPRESION', action: 'FINISH', machineId: mImp.id, operatorId: activeOp.id },
-  });
-  assert.equal(reFinishImp.status, 200);
-
+  // Guardar avance en REFILADO e intentar finalizar REFILADO mientras IMPRESION está reabierta debe bloquearse (400)
   const saveRef = await apiReq('/orders/processes', {
     method: 'POST',
     token: adminAuth.token,
@@ -550,22 +535,38 @@ test('9. Flujo equivalente a orden 4728/26 (IMPRESION finalizada + REFILADO en p
       type: 'REFILADO',
       machineId: mRef.id,
       operatorId: activeOp.id,
+      metricEntries: [{ meters: 41800, scrapKg: 0.8, description: 'Refilado 4728 sim' }],
       refiladoData: { tacaRight: 'Derecha', tacaLeft: 'Izquierda', producedKg: 412.75 },
     },
   });
   assert.ok(saveRef.status === 200 || saveRef.status === 201);
 
+  const blockedFinishRef = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'REFILADO', action: 'FINISH' },
+  });
+  assert.equal(blockedFinishRef.status, 409, 'No debe permitir finalizar REFILADO mientras IMPRESION previa está reabierta (409 Conflict)');
+
+  // Re-finalizar IMPRESION y luego finalizar REFILADO sin duplicar bobinas ni tintas
+  const reFinishImp = await apiReq(`/orders/${orderId}/stage-action`, {
+    method: 'POST',
+    token: adminAuth.token,
+    body: { stage: 'IMPRESION', action: 'FINISH' },
+  });
+  assert.equal(reFinishImp.status, 200, `Re-finish IMPRESION failed: ${JSON.stringify(reFinishImp.data)}`);
+
   const finishRef = await apiReq(`/orders/${orderId}/stage-action`, {
     method: 'POST',
     token: adminAuth.token,
-    body: { stage: 'REFILADO', action: 'FINISH', machineId: mRef.id, operatorId: activeOp.id },
+    body: { stage: 'REFILADO', action: 'FINISH' },
   });
-  assert.equal(finishRef.status, 200);
+  assert.equal(finishRef.status, 200, `Finish REFILADO failed: ${JSON.stringify(finishRef.data)}`);
 
   const finalCheck = await apiReq(`/orders/${orderId}`, { token: adminAuth.token });
   const finalImp = finalCheck.data.processes.find((p) => p.type === 'IMPRESION' && p.status !== 'Planificada');
-  assert.equal(finalImp.lots.length, 1, 'No deben duplicarse bobinas al re-finalizar');
-  assert.equal(finalImp.inks.length, 1, 'No deben duplicarse tintas al re-finalizar');
+  assert.equal(finalImp.materialLots.length, 1, 'No deben duplicarse bobinas al re-finalizar');
+  assert.equal(finalImp.inkUsages.length, 1, 'No deben duplicarse tintas al re-finalizar');
 });
 
 test('10. Aislamiento estricto: esquema productivo silcar NO posee columnas de Iteración 2 ni Iteración 3', async () => {
